@@ -1,0 +1,20 @@
+{
+  "name": "케틀벨 VER 3.0 · 루틴 매트릭스",
+  "short_name": "KB V3",
+  "description": "Figma × Brutalism × Liquid Glass 기반 단일 케틀벨 4일 순환 루틴 매트릭스 및 자동 분석 트래커",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
