@@ -483,6 +483,122 @@ export function analyzeProgressionByDay(logs = []) {
 }
 
 /**
+ * 기간별 달성도 분석 (1일 · 최근 1주일 7D · 최근 1달 30D)
+ * @param {Array} logs
+ * @param {string} todayStr
+ * @param {Object|null} nextSession
+ */
+export function analyzeAchievementPeriods(logs = [], todayStr = getLocalDateString(), nextSession = null) {
+  const sorted = sortLogsChronologically(logs);
+  const next = nextSession || computeNextSession(sorted, todayStr);
+
+  // 1일 기준 (오늘)
+  const todayLogs = sorted.filter((l) => l.date === todayStr);
+  let daily;
+  if (todayLogs.length > 0) {
+    const scored = todayLogs.map((l) => ({ log: l, score: evaluateSession(l, sorted).score }));
+    const best = scored.sort((a, b) => b.score - a.score)[0];
+    daily = {
+      done: true,
+      isRestDay: false,
+      rate: best.score,
+      barPct: Math.min(100, best.score),
+      sessions: todayLogs.length,
+      label: '오늘 수행 완료',
+      sub: `D${best.log.day} · ${best.score}점${todayLogs.length > 1 ? ` (총 ${todayLogs.length}회)` : ''}`,
+    };
+  } else if (next.restRecommendation === 'rest_mandatory' || next.restRecommendation === 'rest_suggested') {
+    daily = {
+      done: false,
+      isRestDay: true,
+      rate: 100,
+      barPct: 100,
+      sessions: 0,
+      label: '권장 휴식일',
+      sub: next.restRecommendation === 'rest_mandatory'
+        ? '3일 연속 수행 후 필수 회복일'
+        : '2일 연속 수행 후 회복 권장일',
+    };
+  } else {
+    daily = {
+      done: false,
+      isRestDay: false,
+      rate: 0,
+      barPct: 0,
+      sessions: 0,
+      label: '오늘 미수행',
+      sub: `Day ${next.nextDay} (${ROUTINE_MAP[next.nextDay].shortName}) 진행 가능`,
+    };
+  }
+
+  // 최근 1주일 (7일 롤링, 목표 4회 = 1사이클)
+  const weeklyTarget = 4;
+  const weekLogs = sorted.filter((l) => {
+    const age = diffCalendarDays(l.date, todayStr);
+    return age >= 0 && age <= 6;
+  });
+  const weekAvgScore = weekLogs.length
+    ? Math.round(weekLogs.reduce((acc, cur) => acc + evaluateSession(cur, sorted).score, 0) / weekLogs.length)
+    : 0;
+  const weekRate = Math.round((weekLogs.length / weeklyTarget) * 100);
+  const weekDays = [];
+  const todayDt = parseLocalDateNoon(todayStr);
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const dt = new Date(todayDt.getTime());
+    dt.setDate(dt.getDate() - offset);
+    const dStr = getLocalDateString(dt);
+    const match = sorted.filter((l) => l.date === dStr);
+    const lastMatch = match[match.length - 1] || null;
+    weekDays.push({
+      date: dStr,
+      shortLabel: dStr.slice(5).replace('-', '/'),
+      done: match.length > 0,
+      day: lastMatch ? Number(lastMatch.day) : null,
+      isToday: offset === 0,
+    });
+  }
+  const weekly = {
+    count: weekLogs.length,
+    target: weeklyTarget,
+    rate: weekRate,
+    barPct: Math.min(100, weekRate),
+    avgScore: weekAvgScore,
+    days: weekDays,
+  };
+
+  // 최근 1달 (30일 롤링, 목표 16회 = 4사이클)
+  const monthlyTarget = 16;
+  const monthLogs = sorted.filter((l) => {
+    const age = diffCalendarDays(l.date, todayStr);
+    return age >= 0 && age <= 29;
+  });
+  const monthDayCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  let monthFull = 0;
+  for (const l of monthLogs) {
+    const d = Number(l.day);
+    if (monthDayCounts[d] !== undefined) monthDayCounts[d] += 1;
+    if (l.completion === 'full_40_20') monthFull += 1;
+  }
+  const monthCycles = Math.min(monthDayCounts[1], monthDayCounts[2], monthDayCounts[3], monthDayCounts[4]);
+  const monthFullRate = monthLogs.length ? Math.round((monthFull / monthLogs.length) * 100) : 0;
+  const monthAvgScore = monthLogs.length
+    ? Math.round(monthLogs.reduce((acc, cur) => acc + evaluateSession(cur, sorted).score, 0) / monthLogs.length)
+    : 0;
+  const monthRate = Math.round((monthLogs.length / monthlyTarget) * 100);
+  const monthly = {
+    count: monthLogs.length,
+    target: monthlyTarget,
+    rate: monthRate,
+    barPct: Math.min(100, monthRate),
+    avgScore: monthAvgScore,
+    fullRate: monthFullRate,
+    cycles: monthCycles,
+  };
+
+  return { daily, weekly, monthly };
+}
+
+/**
  * 건강검진 기준치 & 비타민 D3 90일 교정 계획 통합 분석 (개인 수치 하드코딩 없음)
  * @param {Array} logs
  * @param {Object|null} healthProfile
@@ -491,7 +607,17 @@ export function analyzeProgressionByDay(logs = []) {
 export function analyzeHealthIntegration(logs = [], healthProfile = null, todayStr = getLocalDateString()) {
   const sorted = sortLogsChronologically(logs);
   const hp = healthProfile && typeof healthProfile === 'object' ? healthProfile : {};
-  const metrics = hp.baselineMetrics && typeof hp.baselineMetrics === 'object' ? hp.baselineMetrics : null;
+  const records = Array.isArray(hp.checkupRecords) ? hp.checkupRecords : [];
+  const latestRecord = records.length
+    ? [...records].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
+    : null;
+  const metrics =
+    (latestRecord?.baselineMetrics && typeof latestRecord.baselineMetrics === 'object'
+      ? latestRecord.baselineMetrics
+      : null) ||
+    (hp.baselineMetrics && typeof hp.baselineMetrics === 'object' ? hp.baselineMetrics : null);
+  const latestFindings = latestRecord?.summaryFindings || hp.summaryFindings || [];
+  const checkupDate = latestRecord?.date || hp.checkupDate || '';
   const plan = hp.vitaminDPlan && typeof hp.vitaminDPlan === 'object' ? hp.vitaminDPlan : {};
   const startDate = typeof plan.startDate === 'string' ? plan.startDate.trim() : '';
   const doseIU = Number(plan.doseIU) > 0 ? Number(plan.doseIU) : 4000;
@@ -625,8 +751,9 @@ export function analyzeHealthIntegration(logs = [], healthProfile = null, todayS
 
   return {
     hasBaseline: Boolean(metrics),
-    hasFindings: Array.isArray(hp.summaryFindings) && hp.summaryFindings.length > 0,
-    checkupDate: hp.checkupDate || '',
+    hasFindings: Array.isArray(latestFindings) && latestFindings.length > 0,
+    recordCount: records.length || (metrics ? 1 : 0),
+    checkupDate,
     vitaminD,
     activityTarget,
     highlights,
@@ -645,6 +772,7 @@ export function analyzeOverallDirection(logs = [], todayStr = getLocalDateString
   const nextSession = computeNextSession(sorted, todayStr);
   const progressionByDay = analyzeProgressionByDay(sorted);
   const healthIntegration = analyzeHealthIntegration(sorted, healthProfile, todayStr);
+  const achievements = analyzeAchievementPeriods(sorted, todayStr, nextSession);
 
   if (totalSessions === 0) {
     return {
@@ -662,6 +790,7 @@ export function analyzeOverallDirection(logs = [], todayStr = getLocalDateString
       nextSession,
       progressionByDay,
       healthIntegration,
+      achievements,
       roadmap: [
         {
           category: '다음 세션·휴식',
@@ -835,6 +964,7 @@ export function analyzeOverallDirection(logs = [], todayStr = getLocalDateString
     nextSession,
     progressionByDay,
     healthIntegration,
+    achievements,
     roadmap,
   };
 }

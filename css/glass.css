@@ -1710,6 +1710,112 @@ html[data-theme="dark"] .d3-phase-note {
   gap: 4px;
 }
 
+/* Period Achievement Strip (1D · 7D · 30D) */
+.achievement-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  border-bottom: 1.5px solid var(--border-strong);
+}
+
+.achieve-cell {
+  padding: 14px;
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  cursor: default;
+}
+
+.achieve-cell:last-child {
+  border-bottom: 0;
+}
+
+.achieve-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.achieve-pct {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.achieve-bar-track {
+  height: 12px;
+  width: 100%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--canvas);
+}
+
+.achieve-bar-fill {
+  height: 100%;
+  background: var(--ink);
+  transition: width 0.3s ease;
+}
+
+.achieve-bar-fill.fill-lime { background: var(--block-lime); border-right: 1px solid #000000; }
+.achieve-bar-fill.fill-lilac { background: var(--block-lilac); border-right: 1px solid #000000; }
+.achieve-bar-fill.fill-mint { background: var(--block-mint); border-right: 1px solid #000000; }
+.achieve-bar-fill.fill-success { background: var(--semantic-success); border-right: 1px solid #000000; }
+
+.week-7-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.week-7-cell {
+  padding: 3px 1px;
+  border: 1px solid var(--tag-static-border);
+  background: var(--canvas);
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.25;
+}
+
+.week-7-cell.is-today {
+  border-color: var(--border-strong);
+  border-width: 1.5px;
+}
+
+.week-7-cell.done-1 { background: var(--block-lime); color: #000000; border-color: #000000; font-weight: 700; }
+.week-7-cell.done-2 { background: var(--block-lilac); color: #000000; border-color: #000000; font-weight: 700; }
+.week-7-cell.done-3 { background: var(--block-mint); color: #000000; border-color: #000000; font-weight: 700; }
+.week-7-cell.done-4 { background: var(--block-cream); color: #000000; border-color: #000000; font-weight: 700; }
+
+/* Checkup PDF Archive Selector Bar */
+.checkup-archive-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--tray-bg);
+}
+
+@media (min-width: 720px) {
+  .achievement-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .achieve-cell {
+    border-bottom: 0;
+    border-right: 1px solid var(--border-strong);
+  }
+  .achieve-cell:last-child {
+    border-right: 0;
+  }
+}
+
 /* ============================================================================
    History Filter Bar & Log Matrix
    ============================================================================ */

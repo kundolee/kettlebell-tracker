@@ -6,7 +6,6 @@
 import {
   COMPLETION_LEVELS,
   DAILY_HABITS,
-  HEALTH_CHECKPOINT_TEMPLATES,
   PROGRAM_META,
   PROGRESSION_STATES,
   ROUTINES,
@@ -44,6 +43,7 @@ const state = {
   syncStatus: 'idle', // 'idle' | 'syncing' | 'connected' | 'error'
   syncError: '',
   historyFilter: 'all',
+  selectedCheckupId: '',
   expandedLogIds: new Set(),
   editingLogId: null,
   lastEvaluation: null,
@@ -674,50 +674,73 @@ function renderTodayTab() {
 }
 
 // ============================================================================
-// Tab 02: 분석 — Conclusion-First Sequential Flow (01 → 02 → 03 → 04 → 05)
+// Tab 02: 분석 — 1D/7D/30D Achievements + Roadmap + Charts (NO manual checkup form)
 // ============================================================================
 function renderAnalysisTab() {
   const panel = document.getElementById('panel-analysis');
   if (!panel) return;
 
   const analysis = analyzeOverallDirection(state.payload.logs, undefined, state.payload.healthProfile);
-  const hp = state.payload.healthProfile || { checkupDate: '', values: {} };
+  const { daily, weekly, monthly } = analysis.achievements;
   const recentLogs = sortLogsChronologically(state.payload.logs).slice(-12);
-  const filledCheckupCount = HEALTH_CHECKPOINT_TEMPLATES.filter((t) => hp.values?.[t.id]?.trim()).length;
 
   panel.innerHTML = `
-    <!-- 01: 결론 & 핵심 요약 (KPI Strip + 3-Step Roadmap Joined) -->
+    <!-- 01: 기간별 달성도 (1일 · 1주일 · 1달) + 방향성 로드맵 -->
     <section class="glass-slab slab-primary">
       <div class="slab-bar">
         <div class="slab-bar-title">
-          <span class="mono-tag tag-solid">01 · SUMMARY</span>
-          <h2>결론 &amp; 앞으로의 방향성</h2>
+          <span class="mono-tag tag-solid">01 · ACHIEVEMENT</span>
+          <h2>기간별 달성도 (1일 · 1주일 · 1달)</h2>
         </div>
         ${analysis.totalSessions === 0
           ? `<button type="button" class="btn btn-secondary btn-sm" id="load-sample-inline-btn">샘플 2사이클 체험</button>`
-          : `<span class="mono-label">${analysis.totalSessions} SESSIONS · AVG ${analysis.avgScore}</span>`}
+          : `<span class="mono-label">누적 ${analysis.totalSessions}회 · ${analysis.completedCycles}바퀴 · 평균 ${analysis.avgScore}점</span>`}
       </div>
 
-      <div class="kpi-strip" style="border-bottom:1.5px solid var(--border-strong);">
-        <div class="kpi-cell">
-          <span class="kpi-key">총 수행</span>
-          <span class="kpi-val">${analysis.totalSessions}회</span>
-          <span class="kpi-sub">최근 14일 ${analysis.recent14DaysCount}회</span>
+      <div class="achievement-grid">
+        <div class="achieve-cell glass-tint-lime">
+          <div class="achieve-head">
+            <span class="mono-label">1D · 오늘 달성도</span>
+            <span class="mono-tag ${daily.done ? 'tag-success' : daily.isRestDay ? 'tag-lilac' : ''}">${daily.done ? 'DONE' : daily.isRestDay ? 'REST' : 'WAIT'}</span>
+          </div>
+          <div class="achieve-pct">${daily.isRestDay ? 'REST' : `${daily.rate}%`}</div>
+          <div class="achieve-bar-track">
+            <div class="achieve-bar-fill ${daily.done || daily.isRestDay ? 'fill-success' : ''}" style="width:${daily.barPct}%;"></div>
+          </div>
+          <div class="kpi-sub"><strong>${escapeHtml(daily.label)}</strong> · ${escapeHtml(daily.sub)}</div>
         </div>
-        <div class="kpi-cell">
-          <span class="kpi-key">완주 사이클</span>
-          <span class="kpi-val">${analysis.completedCycles}바퀴</span>
-          <span class="kpi-sub">주간 평균 ${analysis.weeklyPace}회</span>
+
+        <div class="achieve-cell glass-tint-lilac">
+          <div class="achieve-head">
+            <span class="mono-label">7D · 최근 1주일</span>
+            <span class="mono-tag">${weekly.count}/${weekly.target}회</span>
+          </div>
+          <div class="achieve-pct">${weekly.rate}%</div>
+          <div class="achieve-bar-track">
+            <div class="achieve-bar-fill ${weekly.rate >= 100 ? 'fill-success' : 'fill-lilac'}" style="width:${weekly.barPct}%;"></div>
+          </div>
+          <div class="week-7-strip" aria-label="최근 7일 수행 현황">
+            ${weekly.days
+              .map(
+                (d) => `<div class="week-7-cell ${d.done ? `done-${d.day}` : ''} ${d.isToday ? 'is-today' : ''}" title="${escapeHtml(d.date)}">${d.done ? `D${d.day}` : d.shortLabel.slice(3)}</div>`,
+              )
+              .join('')}
+          </div>
+          <div class="kpi-sub">목표 1사이클(4회)${weekly.avgScore > 0 ? ` · 평균 ${weekly.avgScore}점` : ''}</div>
         </div>
-        <div class="kpi-cell">
-          <span class="kpi-key">40/20 정속률</span>
-          <span class="kpi-val">${analysis.fullRate}%</span>
-          <span class="kpi-sub">코어 동반 ${analysis.coreRate}%</span>
-        </div>
-        <div class="kpi-cell">
-          <span class="kpi-key">평균 점수</span>
-          <span class="kpi-val">${analysis.avgScore > 0 ? `${analysis.avgScore}점` : '—'}</span>
-          <span class="kpi-sub">100점 만점 기준</span>
+
+        <div class="achieve-cell glass-tint-mint">
+          <div class="achieve-head">
+            <span class="mono-label">30D · 최근 1달</span>
+            <span class="mono-tag">${monthly.count}/${monthly.target}회</span>
+          </div>
+          <div class="achieve-pct">${monthly.rate}%</div>
+          <div class="achieve-bar-track">
+            <div class="achieve-bar-fill ${monthly.rate >= 100 ? 'fill-success' : 'fill-mint'}" style="width:${monthly.barPct}%;"></div>
+          </div>
+          <div class="kpi-sub">
+            목표 4사이클(16회) · 완주 ${monthly.cycles}바퀴${monthly.avgScore > 0 ? ` · 정속 ${monthly.fullRate}%` : ''}
+          </div>
         </div>
       </div>
 
@@ -915,66 +938,6 @@ function renderAnalysisTab() {
         </ul>
       ` : ''}
     </section>
-
-    <!-- 05: 비공개 건강검진 체크포인트 (접이식) -->
-    <section class="glass-slab slab-secondary">
-      <details class="brutal-details">
-        <summary>
-          05 · 비공개 건강검진 체크포인트
-          <span class="mono-label" style="margin-left:auto; margin-right:8px; opacity:0.75;">
-            ${filledCheckupCount > 0 ? `${filledCheckupCount}/4 입력됨${hp.checkupDate ? ` · ${escapeHtml(hp.checkupDate)}` : ''}` : '미입력 · 눌러서 입력'}
-          </span>
-        </summary>
-        <form id="health-profile-form">
-          <div style="padding:10px 14px; border-bottom:1px solid var(--border-strong); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:var(--glass-surface-subtle);">
-            <div style="font-size:12px;">
-              개인 의료 수치는 공개 코드에 저장되지 않고 브라우저와 내 GitHub 비공개 저장소에만 기록됩니다.
-            </div>
-            <label style="display:inline-flex; align-items:center; gap:8px;">
-              <span class="mono-label">CHECKUP DATE</span>
-              <input type="date" class="brutal-input mono-num" style="width:154px;" name="checkupDate" value="${escapeHtml(hp.checkupDate || '')}" />
-            </label>
-          </div>
-
-          <div class="table-scroll">
-            <table class="matrix-table">
-              <thead>
-                <tr>
-                  <th>관리 항목</th>
-                  <th>내 수치 (비공개 입력)</th>
-                  <th>목표 방향</th>
-                  <th>실천 액션</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${HEALTH_CHECKPOINT_TEMPLATES.map(
-                  (tpl) => `
-                  <tr>
-                    <td class="cell-nowrap"><strong>${escapeHtml(tpl.name)}</strong></td>
-                    <td style="min-width:190px;">
-                      <input
-                        type="text"
-                        class="brutal-input"
-                        name="hp_${escapeHtml(tpl.id)}"
-                        placeholder="${escapeHtml(tpl.placeholder)}"
-                        value="${escapeHtml(hp.values?.[tpl.id] || '')}"
-                      />
-                    </td>
-                    <td class="cell-nowrap"><span class="mono-tag tag-mint">${escapeHtml(tpl.target)}</span></td>
-                    <td>${escapeHtml(tpl.action)}</td>
-                  </tr>
-                `,
-                ).join('')}
-              </tbody>
-            </table>
-          </div>
-
-          <div style="padding:10px 14px; border-top:1px solid var(--border-strong); display:flex; justify-content:flex-end;">
-            <button type="submit" class="btn btn-primary btn-sm">검진 수치 비공개 저장 →</button>
-          </div>
-        </form>
-      </details>
-    </section>
   `;
 }
 
@@ -1006,33 +969,34 @@ function renderDrawerContent(log, ev) {
 
 function renderCheckupReportSection() {
   const hp = state.payload.healthProfile || {};
-  const metrics = hp.baselineMetrics && typeof hp.baselineMetrics === 'object' ? hp.baselineMetrics : null;
-  const findings = Array.isArray(hp.summaryFindings) ? hp.summaryFindings : [];
+  const records = Array.isArray(hp.checkupRecords) ? hp.checkupRecords : [];
+  const activeRecord = records.find((r) => r.id === state.selectedCheckupId) || records[0] || null;
+  const metrics = activeRecord?.baselineMetrics && typeof activeRecord.baselineMetrics === 'object' ? activeRecord.baselineMetrics : null;
+  const findings = Array.isArray(activeRecord?.summaryFindings) ? activeRecord.summaryFindings : [];
   const attentionFindings = findings.filter((f) => f.status !== 'normal');
   const normalFindings = findings.filter((f) => f.status === 'normal');
   const analysis = analyzeOverallDirection(state.payload.logs, undefined, hp);
   const d3 = analysis.healthIntegration.vitaminD;
 
-  const hasReport = Boolean(metrics || findings.length > 0);
   const statusTag = (st) => {
     if (st === 'alert') return '<span class="mono-tag tag-pink">집중 관리</span>';
     if (st === 'warn') return '<span class="mono-tag tag-coral">주의</span>';
     return '<span class="mono-tag tag-mint">정상</span>';
   };
 
-  if (!hasReport) {
+  if (records.length === 0) {
     return `
       <section class="glass-slab slab-secondary">
         <div class="slab-bar">
           <div class="slab-bar-title">
-            <span class="mono-tag">02 · CHECKUP</span>
-            <h2>건강검진 진단 리포트</h2>
+            <span class="mono-tag">02 · CHECKUP PDF</span>
+            <h2>건강검진 PDF 아카이브</h2>
           </div>
-          <span class="mono-label">PRIVATE</span>
+          <span class="mono-label">0건</span>
         </div>
         <div class="empty-cell">
-          <strong>저장된 건강검진 진단 리포트가 없습니다.</strong><br>
-          <span style="opacity:0.78;">'04 동기화'에서 비공개 저장소(<span class="inline-code">kettlebell-data</span>)와 동기화하거나 '02 분석 → 05 비공개 건강검진 체크포인트'에서 직접 입력할 수 있습니다.</span>
+          <strong>색인된 건강검진 PDF가 없습니다.</strong><br>
+          <span style="opacity:0.78;">'04 동기화'에서 비공개 저장소(<span class="inline-code">kettlebell-data</span>)와 동기화되면 2년 주기 검진 기록이 이 콤보박스에 차곡차곡 쌓입니다.</span>
         </div>
       </section>
     `;
@@ -1042,10 +1006,26 @@ function renderCheckupReportSection() {
     <section class="glass-slab">
       <div class="slab-bar">
         <div class="slab-bar-title">
-          <span class="mono-tag tag-solid">02 · CHECKUP</span>
-          <h2>건강검진 진단 리포트${hp.checkupDate ? ` (${escapeHtml(hp.checkupDate)})` : ''}</h2>
+          <span class="mono-tag tag-solid">02 · CHECKUP PDF</span>
+          <h2>건강검진 PDF 아카이브</h2>
         </div>
-        <span class="mono-label">PRIVATE REPO</span>
+        <span class="mono-label">색인 ${records.length}건 · PRIVATE REPO</span>
+      </div>
+
+      <div class="checkup-archive-bar">
+        <label style="display:flex; align-items:center; gap:8px; flex:1 1 260px; min-width:0;">
+          <span class="mono-label" style="white-space:nowrap;">검진 회차 선택</span>
+          <select id="checkup-select" class="brutal-select">
+            ${records
+              .map(
+                (r) => `<option value="${escapeHtml(r.id)}" ${r.id === activeRecord.id ? 'selected' : ''}>${escapeHtml(r.label || r.date || r.id)}</option>`,
+              )
+              .join('')}
+          </select>
+        </label>
+        <span class="mono-label" style="opacity:0.75;">
+          ${activeRecord.sourceFile ? escapeHtml(activeRecord.sourceFile) : '2년 주기 PDF 누적 색인'}
+        </span>
       </div>
 
       ${metrics ? `
@@ -1096,7 +1076,7 @@ function renderCheckupReportSection() {
 
         <div class="d3-controls">
           <label style="display:inline-flex; align-items:center; gap:6px;">
-            <span class="mono-label">시작일</span>
+            <span class="mono-label">복용 시작일</span>
             <input type="date" class="brutal-input mono-num" style="width:152px;" name="d3StartDate" value="${escapeHtml(d3.startDate)}" />
           </label>
           <button type="button" class="btn btn-primary btn-sm" id="start-d3-today-btn">오늘부터 D3 복용 시작</button>
@@ -1770,6 +1750,12 @@ function bindEvents() {
   });
 
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'checkup-select') {
+      state.selectedCheckupId = e.target.value;
+      renderHistoryTab();
+      return;
+    }
+
     if (e.target.matches('[name="d3StartDate"]')) {
       const hp = state.payload.healthProfile || {};
       state.payload.healthProfile = {
@@ -1869,25 +1855,6 @@ function bindEvents() {
       state.form = createDefaultForm();
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-
-    if (e.target.id === 'health-profile-form') {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const values = {};
-      HEALTH_CHECKPOINT_TEMPLATES.forEach((tpl) => {
-        values[tpl.id] = String(fd.get(`hp_${tpl.id}`) || '').trim();
-      });
-      const existingHp = state.payload.healthProfile || {};
-      state.payload.healthProfile = {
-        ...existingHp,
-        checkupDate: String(fd.get('checkupDate') || ''),
-        updatedAt: new Date().toISOString(),
-        values,
-      };
-      persistPayloadAndMaybeSync('CHECKUP PROFILE SAVED');
-      renderAll();
       return;
     }
 

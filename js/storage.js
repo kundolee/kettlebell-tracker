@@ -19,6 +19,47 @@ export function createDefaultVitaminDPlan() {
   };
 }
 
+/**
+ * healthProfile 정규화 (구형 단일 검진 구조 → checkupRecords[] 자동 마이그레이션)
+ * @param {Object} hp
+ * @returns {Object}
+ */
+export function normalizeHealthProfile(hp = {}) {
+  const src = hp && typeof hp === 'object' ? hp : {};
+  let records = Array.isArray(src.checkupRecords) ? src.checkupRecords.filter((r) => r && r.id) : [];
+
+  // Legacy single-record auto-migration
+  if (
+    records.length === 0 &&
+    ((src.baselineMetrics && typeof src.baselineMetrics === 'object') ||
+      (Array.isArray(src.summaryFindings) && src.summaryFindings.length > 0))
+  ) {
+    const legacyDate = src.checkupDate || '';
+    records = [
+      {
+        id: legacyDate ? `checkup-${legacyDate}` : 'checkup-legacy-1',
+        date: legacyDate,
+        label: legacyDate ? `${legacyDate} · 종합건강검진` : '종합건강검진 기록',
+        sourceFile: '',
+        updatedAt: src.updatedAt || new Date().toISOString(),
+        baselineMetrics: src.baselineMetrics ?? null,
+        summaryFindings: Array.isArray(src.summaryFindings) ? src.summaryFindings : [],
+      },
+    ];
+  }
+
+  records.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+  return {
+    updatedAt: typeof src.updatedAt === 'string' ? src.updatedAt : '',
+    vitaminDPlan: {
+      ...createDefaultVitaminDPlan(),
+      ...(src.vitaminDPlan && typeof src.vitaminDPlan === 'object' ? src.vitaminDPlan : {}),
+    },
+    checkupRecords: records,
+  };
+}
+
 export function createEmptyPayload() {
   return {
     version: 3,
@@ -26,12 +67,9 @@ export function createEmptyPayload() {
     logs: [],
     deletedIds: {},
     healthProfile: {
-      checkupDate: '',
       updatedAt: '',
-      values: {},
-      baselineMetrics: null,
       vitaminDPlan: createDefaultVitaminDPlan(),
-      summaryFindings: [],
+      checkupRecords: [],
     },
   };
 }
@@ -137,25 +175,31 @@ export function mergePayloads(local, remote) {
     return String(x.createdAt || '').localeCompare(String(y.createdAt || ''));
   });
 
-  const hpA = a.healthProfile || {};
-  const hpB = b.healthProfile || {};
-  const winnerHp = toTimestamp(hpB.updatedAt) > toTimestamp(hpA.updatedAt) ? hpB : hpA;
-  const fallbackHp = winnerHp === hpB ? hpA : hpB;
+  const hpA = normalizeHealthProfile(a.healthProfile);
+  const hpB = normalizeHealthProfile(b.healthProfile);
+
+  // Merge checkupRecords by id (newest updatedAt wins, keeps all historical years)
+  const recordMap = new Map();
+  for (const rec of [...hpA.checkupRecords, ...hpB.checkupRecords]) {
+    if (!rec || !rec.id) continue;
+    const prev = recordMap.get(rec.id);
+    if (!prev || toTimestamp(rec.updatedAt) >= toTimestamp(prev.updatedAt)) {
+      recordMap.set(rec.id, rec);
+    }
+  }
+  const mergedRecords = [...recordMap.values()].sort((x, y) =>
+    String(y.date || '').localeCompare(String(x.date || '')),
+  );
+
+  const winnerPlan = toTimestamp(hpB.updatedAt) > toTimestamp(hpA.updatedAt) ? hpB : hpA;
+  const maxHpTs = Math.max(toTimestamp(hpA.updatedAt), toTimestamp(hpB.updatedAt));
   const healthProfile = {
-    checkupDate: winnerHp.checkupDate || fallbackHp.checkupDate || '',
-    updatedAt: winnerHp.updatedAt || fallbackHp.updatedAt || '',
-    values: winnerHp.values && Object.keys(winnerHp.values).length ? { ...winnerHp.values } : { ...(fallbackHp.values || {}) },
-    baselineMetrics: winnerHp.baselineMetrics ?? fallbackHp.baselineMetrics ?? null,
+    updatedAt: maxHpTs > 0 ? new Date(maxHpTs).toISOString() : '',
     vitaminDPlan: {
       ...createDefaultVitaminDPlan(),
-      ...(fallbackHp.vitaminDPlan || {}),
-      ...(winnerHp.vitaminDPlan || {}),
+      ...(winnerPlan.vitaminDPlan || {}),
     },
-    summaryFindings: Array.isArray(winnerHp.summaryFindings) && winnerHp.summaryFindings.length
-      ? [...winnerHp.summaryFindings]
-      : Array.isArray(fallbackHp.summaryFindings)
-        ? [...fallbackHp.summaryFindings]
-        : [],
+    checkupRecords: mergedRecords,
   };
 
   const latestTs = Math.max(toTimestamp(a.updatedAt), toTimestamp(b.updatedAt));
@@ -180,23 +224,12 @@ export function loadLocalPayload() {
 }
 
 export function saveLocalPayload(payload) {
-  const hp = payload.healthProfile || {};
   const normalized = {
     version: 3,
     updatedAt: payload.updatedAt || new Date().toISOString(),
     logs: Array.isArray(payload.logs) ? payload.logs : [],
     deletedIds: payload.deletedIds && typeof payload.deletedIds === 'object' ? payload.deletedIds : {},
-    healthProfile: {
-      checkupDate: hp.checkupDate || '',
-      updatedAt: hp.updatedAt || '',
-      values: hp.values && typeof hp.values === 'object' ? hp.values : {},
-      baselineMetrics: hp.baselineMetrics ?? null,
-      vitaminDPlan: {
-        ...createDefaultVitaminDPlan(),
-        ...(hp.vitaminDPlan || {}),
-      },
-      summaryFindings: Array.isArray(hp.summaryFindings) ? hp.summaryFindings : [],
-    },
+    healthProfile: normalizeHealthProfile(payload.healthProfile),
   };
   localStorage.setItem(STORAGE_KEYS.payload, JSON.stringify(normalized));
   return normalized;
