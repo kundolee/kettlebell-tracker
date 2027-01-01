@@ -57,7 +57,7 @@ function createDefaultForm() {
     cycle: next.nextCycle,
     day: next.nextDay,
     completion: 'full_40_20',
-    core: next.nextDay !== 4,
+    core: true,
     finisher: false,
     progression: 'optimal',
     habits: {
@@ -212,7 +212,7 @@ function updateSyncBadge() {
     label.textContent = 'ERROR';
   } else if (isSyncConfigured(state.syncConfig)) {
     dot.classList.add('connected');
-    label.textContent = state.syncConfig.mode === 'gist' ? 'GIST' : 'REPO';
+    label.textContent = 'REPO';
   } else {
     label.textContent = 'LOCAL';
   }
@@ -431,23 +431,44 @@ function renderTodayTab() {
         </div>
       </div>
 
-      <div class="video-pair">
-        <a class="video-cell" href="${escapeHtml(routine.mainVideo.url)}" target="_blank" rel="noopener noreferrer">
-          <div class="video-cell-top">
-            <span class="mono-tag tag-solid">본 운동 · ${routine.day === 4 ? '30분' : '20분'}</span>
-            <span class="mono-label">YOUTUBE ↗</span>
+      <div class="video-trio">
+        <a class="video-card-btn" href="${escapeHtml(routine.mainVideo.url)}" target="_blank" rel="noopener noreferrer">
+          <div>
+            <div class="video-cell-top" style="margin-bottom:6px;">
+              <span class="mono-tag tag-solid">01 본 운동 · ${routine.day === 4 ? '30분' : '20분'}</span>
+            </div>
+            <div class="video-cell-title">${escapeHtml(routine.mainVideo.title)}</div>
+            <div class="video-cell-meta" style="margin-top:4px;">${escapeHtml(routine.mainVideo.meta)}</div>
           </div>
-          <div class="video-cell-title">${escapeHtml(routine.mainVideo.title)}</div>
-          <div class="video-cell-meta">${escapeHtml(routine.mainVideo.meta)}</div>
+          <div class="video-card-foot">
+            <span class="action-cue">영상 열기 ↗</span>
+          </div>
         </a>
 
-        <a class="video-cell" href="${escapeHtml(routine.subVideo.url)}" target="_blank" rel="noopener noreferrer">
-          <div class="video-cell-top">
-            <span class="mono-tag ${routine.subVideo.optional ? 'tag-cream' : 'tag-mint'}">${routine.subVideo.optional ? '선택 피니셔 · 10분' : '연계 코어'}</span>
-            <span class="mono-label">YOUTUBE ↗</span>
+        <a class="video-card-btn" href="${escapeHtml(routine.coreVideo.url)}" target="_blank" rel="noopener noreferrer">
+          <div>
+            <div class="video-cell-top" style="margin-bottom:6px;">
+              <span class="mono-tag tag-mint">02 연계 코어</span>
+            </div>
+            <div class="video-cell-title">${escapeHtml(routine.coreVideo.title)}</div>
+            <div class="video-cell-meta" style="margin-top:4px;">${escapeHtml(routine.coreVideo.meta)}</div>
           </div>
-          <div class="video-cell-title">${escapeHtml(routine.subVideo.title)}</div>
-          <div class="video-cell-meta">${escapeHtml(routine.subVideo.meta)}</div>
+          <div class="video-card-foot">
+            <span class="action-cue">영상 열기 ↗</span>
+          </div>
+        </a>
+
+        <a class="video-card-btn" href="${escapeHtml(routine.finisherVideo.url)}" target="_blank" rel="noopener noreferrer">
+          <div>
+            <div class="video-cell-top" style="margin-bottom:6px;">
+              <span class="mono-tag tag-cream">03 추가 피니셔 (선택)</span>
+            </div>
+            <div class="video-cell-title">${escapeHtml(routine.finisherVideo.title)}</div>
+            <div class="video-cell-meta" style="margin-top:4px;">${escapeHtml(routine.finisherVideo.meta)}</div>
+          </div>
+          <div class="video-card-foot">
+            <span class="action-cue">영상 열기 ↗</span>
+          </div>
         </a>
       </div>
 
@@ -507,31 +528,35 @@ function renderTodayTab() {
 
         <div class="form-section">
           <div class="form-section-head">
-            <span class="mono-label">01 · 완주 수준</span>
+            <span class="mono-label">01 · 완주 수준 (단일 선택)</span>
           </div>
           <div class="choice-strip-3">
-            ${COMPLETION_LEVELS.map(
-              (c) => `
-              <button type="button" class="matrix-btn ${state.form.completion === c.id ? 'active' : ''}" data-set-completion="${c.id}">
-                <strong>${escapeHtml(c.shortLabel)}</strong>
-                <small>${escapeHtml(c.id === 'full_40_20' ? '정속 완주' : c.id === 'paced_30_30' ? '부분 휴식' : '축소 수행')}</small>
+            ${COMPLETION_LEVELS.map((c) => {
+              const active = state.form.completion === c.id;
+              return `
+              <button type="button" class="tile-btn ${active ? 'active' : ''}" data-set-completion="${c.id}">
+                <span class="tile-btn-text">
+                  <strong>${escapeHtml(c.shortLabel)}</strong>
+                  <small>${escapeHtml(c.id === 'full_40_20' ? '정속 완주' : c.id === 'paced_30_30' ? '부분 휴식' : '축소 수행')}</small>
+                </span>
+                <span class="radio-box">${active ? '■' : ''}</span>
               </button>
-            `,
-            ).join('')}
+            `;
+            }).join('')}
           </div>
         </div>
 
         <div class="form-section">
           <div class="form-section-head">
-            <span class="mono-label">02 · 연계 루틴</span>
+            <span class="mono-label">02 · 연계 루틴 (토글)</span>
           </div>
           <div class="choice-strip-2">
             <button type="button" class="toggle-cell ${state.form.core ? 'active' : ''}" data-toggle-field="core">
-              <span>${selectedDay === 4 ? '코어 (선택)' : '연계 코어'}</span>
+              <span>연계 코어 완료</span>
               <span class="check-box">${state.form.core ? 'O' : 'X'}</span>
             </button>
             <button type="button" class="toggle-cell ${state.form.finisher ? 'active' : ''}" data-toggle-field="finisher">
-              <span>${selectedDay === 4 ? '팔 피니셔' : '추가 피니셔'}</span>
+              <span>추가 피니셔 (선택)</span>
               <span class="check-box">${state.form.finisher ? 'O' : 'X'}</span>
             </button>
           </div>
@@ -539,25 +564,29 @@ function renderTodayTab() {
 
         <div class="form-section">
           <div class="form-section-head">
-            <span class="mono-label">03 · 체감 / 증진 상태</span>
+            <span class="mono-label">03 · 체감 / 증진 상태 (단일 선택)</span>
           </div>
-          <div class="choice-strip-4">
-            ${PROGRESSION_STATES.map(
-              (p) => `
-              <button type="button" class="matrix-btn ${state.form.progression === p.id ? 'active' : ''}" data-set-progression="${p.id}">
-                <strong>${escapeHtml(p.shortLabel)}</strong>
-                <small>${escapeHtml(p.hint)}</small>
+          <div class="btn-tray btn-tray-4">
+            ${PROGRESSION_STATES.map((p) => {
+              const active = state.form.progression === p.id;
+              return `
+              <button type="button" class="tile-btn ${active ? 'active' : ''}" data-set-progression="${p.id}">
+                <span class="tile-btn-text">
+                  <strong>${escapeHtml(p.shortLabel)}</strong>
+                  <small>${escapeHtml(p.hint)}</small>
+                </span>
+                <span class="radio-box">${active ? '■' : ''}</span>
               </button>
-            `,
-            ).join('')}
+            `;
+            }).join('')}
           </div>
         </div>
 
         <div class="form-section">
           <div class="form-section-head">
-            <span class="mono-label">04 · 건강 습관 원탭</span>
+            <span class="mono-label">04 · 건강 습관 원탭 (토글)</span>
           </div>
-          <div class="choice-strip-4">
+          <div class="btn-tray btn-tray-4">
             ${DAILY_HABITS.map((h) => {
               const active = Boolean(state.form.habits?.[h.id]);
               return `
@@ -602,10 +631,11 @@ function renderTodayTab() {
           <thead>
             <tr>
               <th>DAY</th>
-              <th>본 운동</th>
+              <th>구성</th>
               <th class="cell-center">누적</th>
               <th>최근 추이</th>
               <th>증진 상태</th>
+              <th class="cell-right">이동</th>
             </tr>
           </thead>
           <tbody>
@@ -619,7 +649,7 @@ function renderTodayTab() {
                     <span class="mono-tag ${blockTagClass(r.blockColor)}">D${r.day}</span>
                     <strong style="margin-left:4px;">${escapeHtml(r.shortName)}</strong>
                   </td>
-                  <td class="cell-nowrap mono-num">${durationText} · 40/20</td>
+                  <td class="cell-nowrap mono-num">${durationText} · 코어 · 피니셔</td>
                   <td class="cell-center mono-num">${prog ? prog.count : 0}회</td>
                   <td class="cell-nowrap">
                     <div class="streak-bars" title="초록: 정속+여유 / 라일락: 적정·조절 / 코랄: 한계·피로">
@@ -631,6 +661,7 @@ function renderTodayTab() {
                   <td class="cell-nowrap">
                     <span class="mono-tag ${progTagClass(prog?.status)}">${escapeHtml(prog ? prog.label : '기록 없음')}</span>
                   </td>
+                  <td class="cell-right cell-nowrap"><span class="row-cue">${isActive ? '선택됨' : '선택 →'}</span></td>
                 </tr>
               `;
             }).join('')}
@@ -876,7 +907,7 @@ function renderAnalysisTab() {
         <form id="health-profile-form">
           <div style="padding:10px 14px; border-bottom:1px solid var(--border-strong); display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; background:var(--glass-surface-subtle);">
             <div style="font-size:12px;">
-              개인 의료 수치는 공개 코드에 저장되지 않고 브라우저와 내 GitHub 비공개 저장소/Gist에만 기록됩니다.
+              개인 의료 수치는 공개 코드에 저장되지 않고 브라우저와 내 GitHub 비공개 저장소에만 기록됩니다.
             </div>
             <label style="display:inline-flex; align-items:center; gap:8px;">
               <span class="mono-label">CHECKUP DATE</span>
@@ -1030,6 +1061,7 @@ function renderHistoryTab() {
                       <td class="cell-center mono-num">${habitsDone}/4</td>
                       <td class="cell-right cell-nowrap">
                         <span class="mono-tag ${gradeTagClass(ev.gradeTone)}">${ev.score} · ${escapeHtml(ev.grade)}</span>
+                        <span class="row-cue" style="margin-left:6px;">${expanded ? '접기 ▴' : '상세 ▾'}</span>
                       </td>
                     </tr>
                     ${expanded ? `<tr class="log-drawer-row"><td colspan="8">${renderDrawerContent(log, ev)}</td></tr>` : ''}
@@ -1089,7 +1121,8 @@ function renderHistoryTab() {
                 <tr>
                   <th>DAY / 타깃</th>
                   <th>본 운동</th>
-                  <th>연계 코어 / 피니셔</th>
+                  <th>연계 코어</th>
+                  <th>추가 피니셔 (선택)</th>
                   <th>핵심 수행 &amp; 안전/삼두 보호 포인트</th>
                 </tr>
               </thead>
@@ -1107,9 +1140,12 @@ function renderHistoryTab() {
                       <span style="font-size:11px; opacity:0.78;">${escapeHtml(r.mainVideo.meta)}</span>
                     </td>
                     <td>
-                      ${r.subVideo.optional ? '<span class="mono-tag tag-cream" style="margin-bottom:3px;">OPTIONAL</span><br>' : ''}
-                      <a class="link-underline" href="${escapeHtml(r.subVideo.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.subVideo.title)} ↗</a><br>
-                      <span style="font-size:11px; opacity:0.78;">${escapeHtml(r.subVideo.meta)}</span>
+                      <a class="link-underline" href="${escapeHtml(r.coreVideo.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.coreVideo.title)} ↗</a><br>
+                      <span style="font-size:11px; opacity:0.78;">${escapeHtml(r.coreVideo.meta)}</span>
+                    </td>
+                    <td>
+                      <a class="link-underline" href="${escapeHtml(r.finisherVideo.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.finisherVideo.title)} ↗</a><br>
+                      <span style="font-size:11px; opacity:0.78;">${escapeHtml(r.finisherVideo.meta)}</span>
                     </td>
                     <td>${r.points.map((p, i) => `<strong>0${i + 1}</strong> ${escapeHtml(p)}`).join('<br>')}</td>
                   </tr>
@@ -1125,7 +1161,7 @@ function renderHistoryTab() {
 }
 
 // ============================================================================
-// Tab 04: 동기화 (Single-Column Sequential: 01 상태 → 02 설정 → 03 백업/가이드)
+// Tab 04: 동기화 (Single-Column Private Repo Only: 01 상태 → 02 설정 → 03 백업/가이드)
 // ============================================================================
 function renderSyncTab() {
   const panel = document.getElementById('panel-sync');
@@ -1136,7 +1172,7 @@ function renderSyncTab() {
   const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
 
   panel.innerHTML = `
-    <!-- 01: 동기화 상태 요약 -->
+    <!-- 01: 동기화 상태 요약 (Read-only info) -->
     <section class="glass-slab slab-primary">
       <div class="slab-bar">
         <div class="slab-bar-title">
@@ -1147,8 +1183,8 @@ function renderSyncTab() {
       </div>
       <div class="kpi-strip">
         <div class="kpi-cell">
-          <span class="kpi-key">MODE</span>
-          <span class="kpi-val kpi-val-sm">${configured ? (cfg.mode === 'gist' ? 'SECRET GIST' : 'PRIVATE REPO') : 'LOCAL ONLY'}</span>
+          <span class="kpi-key">STORAGE</span>
+          <span class="kpi-val kpi-val-sm">${configured ? 'PRIVATE REPO' : 'LOCAL ONLY'}</span>
           <span class="kpi-sub">토큰은 브라우저에만 보관</span>
         </div>
         <div class="kpi-cell">
@@ -1163,7 +1199,7 @@ function renderSyncTab() {
         </div>
         <div class="kpi-cell">
           <span class="kpi-key">TARGET</span>
-          <span class="kpi-val kpi-val-sm mono-num">${configured ? escapeHtml(cfg.mode === 'gist' ? 'Gist' : `${cfg.owner}/${cfg.repo}`) : '미연결'}</span>
+          <span class="kpi-val kpi-val-sm mono-num">${configured ? escapeHtml(`${cfg.owner}/${cfg.repo}`) : '미연결'}</span>
           <span class="kpi-sub">${escapeHtml(cfg.branch || 'main')}</span>
         </div>
       </div>
@@ -1175,74 +1211,57 @@ function renderSyncTab() {
       ` : ''}
     </section>
 
-    <!-- 02: GitHub 비공개 저장소 / Secret Gist 설정 -->
+    <!-- 02: GitHub 비공개 저장소 설정 -->
     <section class="glass-slab">
       <div class="slab-bar">
         <div class="slab-bar-title">
           <span class="mono-tag tag-solid">02 · CONFIG</span>
-          <h2>GitHub 비공개 저장소 / Secret Gist 설정</h2>
+          <h2>GitHub 비공개 저장소 설정</h2>
         </div>
-      </div>
-
-      <div class="choice-strip-2" style="border-bottom:1.5px solid var(--border-strong);">
-        <button type="button" class="matrix-btn ${cfg.mode === 'repo' ? 'active' : ''}" data-sync-mode="repo">
-          <strong>PRIVATE REPO (권장)</strong>
-          <small>Fine-grained PAT · 단일 저장소만 허용</small>
-        </button>
-        <button type="button" class="matrix-btn ${cfg.mode === 'gist' ? 'active' : ''}" data-sync-mode="gist">
-          <strong>SECRET GIST</strong>
-          <small>Classic PAT (gist 권한) · 자동 생성</small>
-        </button>
+        <span class="mono-label">FINE-GRAINED PAT</span>
       </div>
 
       <form id="sync-config-form">
-        <div style="padding:12px 14px; border-bottom:1px solid var(--border-strong);">
+        <div style="padding:12px 14px; border-bottom:1px solid var(--hairline); background:var(--tray-bg);">
           <label class="field">
-            <span class="cell-label">PERSONAL ACCESS TOKEN (PAT)</span>
-            <input type="password" class="brutal-input mono-num" name="token" placeholder="${cfg.mode === 'gist' ? 'ghp_... (gist 권한)' : 'github_pat_... (Contents: Read & Write)'}" value="${escapeHtml(cfg.token)}" autocomplete="current-password" />
+            <span class="cell-label">PERSONAL ACCESS TOKEN (PAT) — 입력란</span>
+            <input type="password" class="brutal-input mono-num" name="token" placeholder="github_pat_... (Contents: Read & Write)" value="${escapeHtml(cfg.token)}" autocomplete="current-password" />
           </label>
         </div>
 
-        ${cfg.mode === 'repo' ? `
-          <div class="choice-grid-2x2" style="border-bottom:1px solid var(--border-strong);">
-            <label class="form-cell">
-              <span class="cell-label">OWNER (아이디)</span>
-              <input type="text" class="brutal-input mono-num" name="owner" placeholder="kundolee" value="${escapeHtml(cfg.owner || 'kundolee')}" autocomplete="username" />
-            </label>
-            <label class="form-cell">
-              <span class="cell-label">PRIVATE REPO</span>
-              <input type="text" class="brutal-input mono-num" name="repo" placeholder="kettlebell-data" value="${escapeHtml(cfg.repo || 'kettlebell-data')}" />
-            </label>
-            <label class="form-cell" style="border-top:1px solid var(--border-strong);">
-              <span class="cell-label">BRANCH</span>
-              <input type="text" class="brutal-input mono-num" name="branch" value="${escapeHtml(cfg.branch || 'main')}" />
-            </label>
-            <label class="form-cell" style="border-top:1px solid var(--border-strong);">
-              <span class="cell-label">FILE PATH</span>
-              <input type="text" class="brutal-input mono-num" name="path" value="${escapeHtml(cfg.path || 'data/kettlebell-logs.json')}" />
-            </label>
-          </div>
-        ` : `
-          <div style="padding:12px 14px; border-bottom:1px solid var(--border-strong);">
-            <label class="field">
-              <span class="cell-label">GIST ID (비워두면 자동 탐색/신규 생성)</span>
-              <input type="text" class="brutal-input mono-num" name="gistId" placeholder="비워두고 동기화하면 자동 생성됩니다" value="${escapeHtml(cfg.gistId)}" />
-            </label>
-          </div>
-        `}
+        <div class="choice-grid-2x2" style="padding:0; gap:0; border-bottom:1px solid var(--hairline); background:var(--tray-bg);">
+          <label class="form-cell">
+            <span class="cell-label">OWNER (아이디)</span>
+            <input type="text" class="brutal-input mono-num" name="owner" placeholder="kundolee" value="${escapeHtml(cfg.owner || 'kundolee')}" autocomplete="username" />
+          </label>
+          <label class="form-cell">
+            <span class="cell-label">PRIVATE REPO</span>
+            <input type="text" class="brutal-input mono-num" name="repo" placeholder="kettlebell-data" value="${escapeHtml(cfg.repo || 'kettlebell-data')}" />
+          </label>
+          <label class="form-cell" style="border-top:1px solid var(--hairline);">
+            <span class="cell-label">BRANCH</span>
+            <input type="text" class="brutal-input mono-num" name="branch" value="${escapeHtml(cfg.branch || 'main')}" />
+          </label>
+          <label class="form-cell" style="border-top:1px solid var(--hairline);">
+            <span class="cell-label">FILE PATH</span>
+            <input type="text" class="brutal-input mono-num" name="path" value="${escapeHtml(cfg.path || 'data/kettlebell-logs.json')}" />
+          </label>
+        </div>
 
-        <button type="button" class="toggle-cell ${cfg.autoSync ? 'active' : ''}" id="toggle-auto-sync-btn" style="width:100%; border-right:0; border-bottom:1.5px solid var(--border-strong);">
-          <span>기록 저장·수정·삭제 시 자동 동기화</span>
-          <span class="check-box">${cfg.autoSync ? 'ON' : 'OFF'}</span>
-        </button>
+        <div style="padding:10px 14px; border-bottom:1px solid var(--hairline); background:var(--tray-bg);">
+          <button type="button" class="toggle-cell ${cfg.autoSync ? 'active' : ''}" id="toggle-auto-sync-btn" style="width:100%;">
+            <span>기록 저장·수정·삭제 시 자동 동기화</span>
+            <span class="check-box">${cfg.autoSync ? 'ON' : 'OFF'}</span>
+          </button>
+        </div>
 
         <button type="submit" class="btn-submit-bar" ${state.syncStatus === 'syncing' ? 'disabled' : ''}>
-          ${state.syncStatus === 'syncing' ? 'SYNCING...' : 'SAVE & TEST SYNC →'}
+          ${state.syncStatus === 'syncing' ? 'SYNCING...' : '설정 저장 & 동기화 테스트 →'}
         </button>
       </form>
 
       ${configured ? `
-        <div style="padding:10px 14px; border-top:1px solid var(--border-strong); display:flex; justify-content:flex-end;">
+        <div style="padding:10px 14px; border-top:1px solid var(--hairline); display:flex; justify-content:flex-end;">
           <button type="button" class="btn btn-secondary btn-sm" id="disconnect-sync-btn">연결 해제</button>
         </div>
       ` : ''}
@@ -1269,20 +1288,20 @@ function renderSyncTab() {
         </div>
       </div>
       <details class="brutal-details" style="border-top:1px solid var(--border-strong);">
-        <summary>2분 완성: GitHub Pages + Private Repo 설정 가이드</summary>
+        <summary>GitHub Pages + Private Repo 설정 가이드</summary>
         <div class="details-content">
-          <strong>1. 앱 무료 배포 (GitHub Pages)</strong>
+          <strong>1. 앱 배포 (GitHub Pages)</strong>
           <ol class="guide-steps">
             <li>앱 코드용 저장소(<span class="inline-code">kettlebell-tracker</span>)에 이 폴더 파일들을 업로드합니다.</li>
             <li><span class="inline-code">Settings → Pages</span>에서 Branch를 <span class="inline-code">main / (root)</span>로 저장하면 HTTPS 주소가 생성됩니다.</li>
             <li>스마트폰 브라우저에서 <strong>홈 화면에 추가</strong>하면 앱처럼 실행됩니다.</li>
           </ol>
           <div class="divider-line"></div>
-          <strong>2. 비공개 저장소 토큰 발급 (권장)</strong>
+          <strong>2. 비공개 저장소 토큰 발급</strong>
           <ol class="guide-steps">
             <li>별도 <strong>Private</strong> 저장소(<span class="inline-code">kettlebell-data</span>)를 생성합니다.</li>
-            <li><span class="inline-code">Settings → Developer settings → Fine-grained tokens</span>에서 <strong>Only select repositories</strong>로 해당 repo만 지정합니다.</li>
-            <li>Permissions에서 <strong>Contents: Read and write</strong>만 허용 후 위 폼에 입력합니다.</li>
+            <li><span class="inline-code">Settings → Developer settings → Fine-grained tokens</span>에서 <strong>Only select repositories</strong>로 <span class="inline-code">kettlebell-data</span>만 지정합니다.</li>
+            <li><strong>Permissions → + Add permissions → Contents: Read and write</strong>만 허용 후 위 토큰 입력란에 붙여넣습니다.</li>
           </ol>
         </div>
       </details>
@@ -1320,8 +1339,8 @@ function bindEvents() {
       const d = Number(dayJumpRow.dataset.selectDayJump);
       state.form.day = d;
       if (!state.editingLogId) {
-        state.form.core = d !== 4;
-        if (d !== 4) state.form.finisher = false;
+        state.form.core = true;
+        state.form.finisher = false;
       }
       renderTodayTab();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1333,8 +1352,8 @@ function bindEvents() {
       const d = Number(dayRow.dataset.selectDay);
       state.form.day = d;
       if (!state.editingLogId) {
-        state.form.core = d !== 4;
-        if (d !== 4) state.form.finisher = false;
+        state.form.core = true;
+        state.form.finisher = false;
       }
       renderTodayTab();
       return;
@@ -1438,13 +1457,6 @@ function bindEvents() {
       return;
     }
 
-    const modeBtn = e.target.closest('[data-sync-mode]');
-    if (modeBtn) {
-      state.syncConfig = saveSyncConfig({ ...state.syncConfig, mode: modeBtn.dataset.syncMode });
-      renderSyncTab();
-      return;
-    }
-
     if (e.target.closest('#toggle-auto-sync-btn')) {
       state.syncConfig = saveSyncConfig({ ...state.syncConfig, autoSync: !state.syncConfig.autoSync });
       renderSyncTab();
@@ -1538,8 +1550,8 @@ function bindEvents() {
       const d = Number(e.target.value);
       state.form.day = d;
       if (!state.editingLogId) {
-        state.form.core = d !== 4;
-        if (d !== 4) state.form.finisher = false;
+        state.form.core = true;
+        state.form.finisher = false;
       }
       renderTodayTab();
       return;
@@ -1642,15 +1654,11 @@ function bindEvents() {
       const nextCfg = {
         ...state.syncConfig,
         token: String(fd.get('token') || '').trim(),
+        owner: String(fd.get('owner') || '').trim(),
+        repo: String(fd.get('repo') || '').trim(),
+        branch: String(fd.get('branch') || 'main').trim() || 'main',
+        path: String(fd.get('path') || 'data/kettlebell-logs.json').trim() || 'data/kettlebell-logs.json',
       };
-      if (nextCfg.mode === 'repo') {
-        nextCfg.owner = String(fd.get('owner') || '').trim();
-        nextCfg.repo = String(fd.get('repo') || '').trim();
-        nextCfg.branch = String(fd.get('branch') || 'main').trim() || 'main';
-        nextCfg.path = String(fd.get('path') || 'data/kettlebell-logs.json').trim() || 'data/kettlebell-logs.json';
-      } else {
-        nextCfg.gistId = String(fd.get('gistId') || '').trim();
-      }
       state.syncConfig = saveSyncConfig(nextCfg);
       await runSync({ pushIfChanged: true, silent: false });
     }

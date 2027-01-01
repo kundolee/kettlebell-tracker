@@ -249,10 +249,10 @@ export function evaluateSession(log, allLogs = []) {
 
   const checkedHabits = DAILY_HABITS.filter((h) => Boolean(habits[h.id]));
   const habitScore = checkedHabits.length * 5; // max 20
-  const coreOrFinisherBonus =
-    routine.day === 4 ? (log.finisher ? 10 : 6) : log.core ? 10 : 0;
+  const coreBonus = log.core ? 10 : 0;
+  const finisherBonus = log.finisher ? 5 : 0;
 
-  const score = Math.min(100, completion.score + progression.score + habitScore + coreOrFinisherBonus);
+  const score = Math.min(100, completion.score + progression.score + habitScore + coreBonus + finisherBonus);
   let grade = '관리 필요';
   let gradeTone = 'rose';
   if (score >= 88) {
@@ -278,17 +278,14 @@ export function evaluateSession(log, allLogs = []) {
     cautions.push('부분 수행 세션입니다. 다음 동일 Day 전에는 회복·수분 보충을 우선 챙기세요.');
   }
 
-  // Core / Finisher insight
-  if (routine.day === 4) {
-    if (log.finisher) {
-      highlights.push('전신 30분 후 선택 피니셔까지 완료했습니다. 팔·그립 회복 시간을 충분히 두세요.');
-    } else {
-      highlights.push('본 운동 30분에 집중해 피로 누적을 예방했습니다 (피니셔는 여력 시 선택).');
-    }
-  } else if (log.core) {
+  // Core & optional finisher insight (consistent across all 4 Days)
+  if (log.core) {
     highlights.push('본 운동과 연계 코어 루틴을 함께 수행해 몸통 안정성 훈련을 마쳤습니다.');
   } else {
     cautions.push('연계 코어 루틴을 생략했습니다. 컨디션이 좋으면 10분 코어를 가볍게 이어보세요.');
+  }
+  if (log.finisher) {
+    highlights.push('여력을 활용해 추가 피니셔까지 완료했습니다. 해당 부위 회복과 수분 보충을 충분히 두세요.');
   }
 
   // Same-day comparison against most recent previous log
@@ -543,10 +540,8 @@ export function analyzeOverallDirection(logs = [], todayStr = getLocalDateString
     const d = Number(log.day);
     if (dayCounts[d] !== undefined) dayCounts[d] += 1;
     if (log.completion === 'full_40_20') fullCount += 1;
-    if (d !== 4) {
-      coreApplicable += 1;
-      if (log.core) coreDone += 1;
-    }
+    coreApplicable += 1;
+    if (log.core) coreDone += 1;
     totalScore += evaluateSession(log, sorted).score;
 
     const age = diffCalendarDays(log.date, todayStr);

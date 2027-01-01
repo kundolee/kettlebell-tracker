@@ -1,5 +1,5 @@
 /**
- * 케틀벨 VER 3.0 — 오프라인 우선(localStorage) + GitHub 비공개 저장소/Secret Gist 동기화 어댑터
+ * 케틀벨 VER 3.0 — 오프라인 우선(localStorage) + GitHub 비공개 저장소(Private Repo) 동기화 어댑터
  */
 
 import { getLocalDateString } from './engine.js';
@@ -9,8 +9,6 @@ export const STORAGE_KEYS = {
   syncConfig: 'kb_v3_sync_config',
   theme: 'kb_v3_theme',
 };
-
-const DEFAULT_GIST_FILENAME = 'kettlebell-v3-logs.json';
 
 export function createEmptyPayload() {
   return {
@@ -28,14 +26,11 @@ export function createEmptyPayload() {
 
 export function createDefaultSyncConfig() {
   return {
-    mode: 'repo', // 'repo' | 'gist'
     token: '',
     owner: 'kundolee',
     repo: 'kettlebell-data',
     branch: 'main',
     path: 'data/kettlebell-logs.json',
-    gistId: '',
-    gistFilename: DEFAULT_GIST_FILENAME,
     autoSync: true,
     lastSyncedAt: '',
   };
@@ -85,7 +80,6 @@ export function mergePayloads(local, remote) {
   const a = local && typeof local === 'object' ? local : createEmptyPayload();
   const b = remote && typeof remote === 'object' ? remote : createEmptyPayload();
 
-  // Merge deletion tombstones (id -> deletedAt ISO)
   const deletedIds = { ...(a.deletedIds || {}) };
   for (const [id, ts] of Object.entries(b.deletedIds || {})) {
     if (!deletedIds[id] || toTimestamp(ts) > toTimestamp(deletedIds[id])) {
@@ -93,7 +87,6 @@ export function mergePayloads(local, remote) {
     }
   }
 
-  // Merge logs by id
   const logMap = new Map();
   const candidates = [...(a.logs || []), ...(b.logs || [])];
   for (const item of candidates) {
@@ -110,7 +103,6 @@ export function mergePayloads(local, remote) {
     }
   }
 
-  // Apply tombstones so deleted logs stay deleted across devices
   const mergedLogs = [];
   for (const [id, item] of logMap.entries()) {
     const delTs = toTimestamp(deletedIds[id]);
@@ -133,7 +125,6 @@ export function mergePayloads(local, remote) {
     return String(x.createdAt || '').localeCompare(String(y.createdAt || ''));
   });
 
-  // Merge healthProfile by updatedAt
   const hpA = a.healthProfile || { checkupDate: '', updatedAt: '', values: {} };
   const hpB = b.healthProfile || { checkupDate: '', updatedAt: '', values: {} };
   const healthProfile =
@@ -179,12 +170,13 @@ export function loadSyncConfig() {
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     return {
-      ...defaults,
-      ...parsed,
+      token: typeof parsed.token === 'string' ? parsed.token : defaults.token,
       owner: parsed.owner?.trim() ? parsed.owner : defaults.owner,
       repo: parsed.repo?.trim() ? parsed.repo : defaults.repo,
       branch: parsed.branch?.trim() ? parsed.branch : defaults.branch,
       path: parsed.path?.trim() ? parsed.path : defaults.path,
+      autoSync: typeof parsed.autoSync === 'boolean' ? parsed.autoSync : defaults.autoSync,
+      lastSyncedAt: typeof parsed.lastSyncedAt === 'string' ? parsed.lastSyncedAt : defaults.lastSyncedAt,
     };
   } catch {
     return defaults;
@@ -192,15 +184,27 @@ export function loadSyncConfig() {
 }
 
 export function saveSyncConfig(config) {
-  const merged = { ...createDefaultSyncConfig(), ...config };
-  localStorage.setItem(STORAGE_KEYS.syncConfig, JSON.stringify(merged));
-  return merged;
+  const defaults = createDefaultSyncConfig();
+  const normalized = {
+    token: typeof config?.token === 'string' ? config.token : defaults.token,
+    owner: config?.owner?.trim() ? config.owner.trim() : defaults.owner,
+    repo: config?.repo?.trim() ? config.repo.trim() : defaults.repo,
+    branch: config?.branch?.trim() ? config.branch.trim() : defaults.branch,
+    path: config?.path?.trim() ? config.path.trim() : defaults.path,
+    autoSync: typeof config?.autoSync === 'boolean' ? config.autoSync : defaults.autoSync,
+    lastSyncedAt: typeof config?.lastSyncedAt === 'string' ? config.lastSyncedAt : '',
+  };
+  localStorage.setItem(STORAGE_KEYS.syncConfig, JSON.stringify(normalized));
+  return normalized;
 }
 
 export function isSyncConfigured(config) {
-  if (!config || !config.token?.trim()) return false;
-  if (config.mode === 'gist') return true;
-  return Boolean(config.owner?.trim() && config.repo?.trim() && config.path?.trim());
+  return Boolean(
+    config?.token?.trim() &&
+      config?.owner?.trim() &&
+      config?.repo?.trim() &&
+      config?.path?.trim(),
+  );
 }
 
 function githubHeaders(token) {
@@ -221,7 +225,7 @@ async function parseGitHubError(res) {
     // ignore json parse failure
   }
   if (res.status === 401) msg = '토큰이 올바르지 않거나 만료되었습니다. (401)';
-  if (res.status === 403) msg = '토큰 권한이 부족합니다. Fine-grained PAT의 Contents(Read & Write) 또는 Classic PAT의 gist 권한을 확인하세요. (403)';
+  if (res.status === 403) msg = '토큰 권한이 부족합니다. Fine-grained PAT의 Contents(Read & Write) 권한을 확인하세요. (403)';
   return new Error(msg);
 }
 
@@ -285,93 +289,6 @@ async function pushToRepo(config, payload, sha) {
 }
 
 /**
- * Secret Gist 자동 탐색/읽기/쓰기
- */
-async function discoverGistId(config) {
-  const filename = config.gistFilename || DEFAULT_GIST_FILENAME;
-  const res = await fetch('https://api.github.com/gists?per_page=100', {
-    method: 'GET',
-    headers: githubHeaders(config.token),
-    cache: 'no-store',
-  });
-  if (!res.ok) throw await parseGitHubError(res);
-  const list = await res.json();
-  const found = list.find((g) => g.files && Object.prototype.hasOwnProperty.call(g.files, filename));
-  return found ? found.id : '';
-}
-
-async function pullFromGist(config) {
-  const filename = config.gistFilename || DEFAULT_GIST_FILENAME;
-  let gistId = config.gistId?.trim() || '';
-  if (!gistId) {
-    gistId = await discoverGistId(config);
-  }
-  if (!gistId) {
-    return { exists: false, gistId: '', payload: null };
-  }
-
-  const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
-    method: 'GET',
-    headers: githubHeaders(config.token),
-    cache: 'no-store',
-  });
-
-  if (res.status === 404) {
-    return { exists: false, gistId: '', payload: null };
-  }
-  if (!res.ok) throw await parseGitHubError(res);
-
-  const data = await res.json();
-  const fileObj = data.files?.[filename] || Object.values(data.files || {})[0];
-  let content = fileObj?.content || '';
-  if (fileObj?.truncated && fileObj?.raw_url) {
-    const rawRes = await fetch(fileObj.raw_url, { cache: 'no-store' });
-    if (rawRes.ok) content = await rawRes.text();
-  }
-
-  return {
-    exists: true,
-    gistId: data.id,
-    payload: content.trim() ? JSON.parse(content) : createEmptyPayload(),
-  };
-}
-
-async function pushToGist(config, payload, existingGistId) {
-  const filename = config.gistFilename || DEFAULT_GIST_FILENAME;
-  const serialized = JSON.stringify(payload, null, 2);
-
-  if (existingGistId) {
-    const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(existingGistId)}`, {
-      method: 'PATCH',
-      headers: githubHeaders(config.token),
-      body: JSON.stringify({
-        files: {
-          [filename]: { content: serialized },
-        },
-      }),
-    });
-    if (!res.ok) throw await parseGitHubError(res);
-    const data = await res.json();
-    return data.id;
-  }
-
-  const res = await fetch('https://api.github.com/gists', {
-    method: 'POST',
-    headers: githubHeaders(config.token),
-    body: JSON.stringify({
-      description: '케틀벨 VER 3.0 비공개 운동 기록 (Liquid Glass Web App)',
-      public: false,
-      files: {
-        [filename]: { content: serialized },
-      },
-    }),
-  });
-  if (!res.ok) throw await parseGitHubError(res);
-  const data = await res.json();
-  return data.id;
-}
-
-/**
  * 양방향 스마트 동기화 (Pull → Merge → Push, Repo 409 충돌 시 1회 자동 재시도)
  * @param {Object} config
  * @param {Object} localPayload
@@ -379,34 +296,9 @@ async function pushToGist(config, payload, existingGistId) {
  */
 export async function syncWithGitHub(config, localPayload, { pushIfChanged = true } = {}) {
   if (!isSyncConfigured(config)) {
-    throw new Error('GitHub 동기화 설정(토큰 및 저장소 정보)을 먼저 입력해 주세요.');
+    throw new Error('GitHub 토큰과 저장소 정보를 먼저 입력해 주세요.');
   }
 
-  if (config.mode === 'gist') {
-    const remote = await pullFromGist(config);
-    const merged = remote.payload ? mergePayloads(localPayload, remote.payload) : { ...localPayload };
-    let gistId = remote.gistId || config.gistId || '';
-
-    if (pushIfChanged || !remote.exists) {
-      merged.updatedAt = new Date().toISOString();
-      gistId = await pushToGist(config, merged, gistId);
-    }
-
-    const updatedConfig = saveSyncConfig({
-      ...config,
-      gistId,
-      lastSyncedAt: new Date().toISOString(),
-    });
-    saveLocalPayload(merged);
-    return {
-      payload: merged,
-      config: updatedConfig,
-      created: !remote.exists,
-      mode: 'gist',
-    };
-  }
-
-  // Default: Private Repository Contents API
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const remote = await pullFromRepo(config);
     const merged = remote.payload ? mergePayloads(localPayload, remote.payload) : { ...localPayload };
@@ -417,7 +309,7 @@ export async function syncWithGitHub(config, localPayload, { pushIfChanged = tru
         lastSyncedAt: new Date().toISOString(),
       });
       saveLocalPayload(merged);
-      return { payload: merged, config: updatedConfig, created: false, mode: 'repo' };
+      return { payload: merged, config: updatedConfig, created: false };
     }
 
     try {
@@ -432,7 +324,6 @@ export async function syncWithGitHub(config, localPayload, { pushIfChanged = tru
         payload: merged,
         config: updatedConfig,
         created: !remote.exists,
-        mode: 'repo',
       };
     } catch (err) {
       if (err?.code === 409 && attempt === 0) {
@@ -523,11 +414,11 @@ export function generateSampleLogs(todayStr = getLocalDateString()) {
       cycle: 1,
       day: 4,
       completion: 'full_40_20',
-      core: false,
+      core: true,
       finisher: true,
       progression: 'optimal',
       habits: { hydration: true, vitaminD: false, cleanAlcohol: false, cleanVape: true },
-      memo: '[샘플] 전신 후 팔 피니셔까지 완료',
+      memo: '[샘플] 전신 후 코어 + 팔 피니셔까지 완료',
       isSample: true,
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -583,7 +474,7 @@ export function generateSampleLogs(todayStr = getLocalDateString()) {
       cycle: 2,
       day: 4,
       completion: 'full_40_20',
-      core: false,
+      core: true,
       finisher: false,
       progression: 'ready_up',
       habits: { hydration: true, vitaminD: true, cleanAlcohol: true, cleanVape: true },

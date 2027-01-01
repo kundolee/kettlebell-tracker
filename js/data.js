@@ -25,13 +25,15 @@ export const ROUTINES = [
       meta: '20분 · 40/20 · 로우·스윙·데드하이풀·컬 3R + 원암로우 고립 + 피니셔',
       url: 'https://www.youtube.com/watch?v=CAFpZh_P1mA',
     },
-    subVideo: {
-      kind: 'core',
-      label: '연계 코어',
-      optional: false,
+    coreVideo: {
       title: 'KETTLEBELL SPARTAN SERIES 3/10 // 10min Core/Abs Workout',
       meta: '10분 · 10종목 노리피트',
       url: 'https://www.youtube.com/watch?v=0M2-cnk4iWo',
+    },
+    finisherVideo: {
+      title: '10 MINS KETTLEBELL BICEPS | Build Muscle with ONE Kettlebell only',
+      meta: '단일 케틀벨 1KB · 10분 · 이두·전완 고립 집중 (다음날 밀기 삼두 무부하)',
+      url: 'https://www.youtube.com/watch?v=WWnujjtY62A',
     },
     points: [
       '무소음 매트 밀착(내려놓을 때 충격 제어), 로우는 팔꿈치를 등 뒤로 당겨 광배근 수축',
@@ -51,13 +53,15 @@ export const ROUTINES = [
       meta: '단일 케틀벨 1KB · 20분 · 10종목 2R · 40/20',
       url: 'https://www.youtube.com/watch?v=5TeyWOfm43M',
     },
-    subVideo: {
-      kind: 'core',
-      label: '연계 코어',
-      optional: false,
+    coreVideo: {
       title: '10MIN ABS & CORE WORKOUT // Bodyweight, Follow Along',
       meta: '맨몸 10분 · 10종목 노리피트',
       url: 'https://www.youtube.com/watch?v=wDpfLKZE9iQ',
+    },
+    finisherVideo: {
+      title: '10 Minutes. One Kettlebell. Stronger Arms.',
+      meta: 'Samuel Jordan · 단일 케틀벨 1KB · 10분 · 좌식 상체·팔 펌핑 (여유 시)',
+      url: 'https://www.youtube.com/watch?v=VqpbmStQfn4',
     },
     points: [
       '오프셋 푸쉬업 불안정 시 일반/다이아몬드 푸쉬업으로 대체',
@@ -77,13 +81,15 @@ export const ROUTINES = [
       meta: '단일 케틀벨 1KB · 20분 · 10종목 2R · 40/20',
       url: 'https://www.youtube.com/watch?v=__42HAqTBnY',
     },
-    subVideo: {
-      kind: 'core',
-      label: '연계 코어',
-      optional: false,
+    coreVideo: {
       title: 'One Kettlebell. 15 Minutes. Abs & Core.',
       meta: '15분 · 15종목 노리피트',
       url: 'https://www.youtube.com/watch?v=mwzDGZ-meW4',
+    },
+    finisherVideo: {
+      title: '5-Min Lower Body Kettlebell Workout | Quick & Intense Full Leg Burner',
+      meta: '단일 케틀벨 1KB · 5분 · 데드리프트·고블릿 스쿼트·런지·스윙 하체 연소',
+      url: 'https://www.youtube.com/watch?v=aOdCSxZdGqE',
     },
     points: [
       '맨발 또는 평평한 바닥에서 밸런스 유지 (싱글레그 RDL 흔들리면 양발 RDL 대체)',
@@ -97,16 +103,18 @@ export const ROUTINES = [
     shortName: '전신',
     sessionLabel: 'Day 4 · 전신',
     title: 'Day 4 · 전신 연소',
-    target: '+선택 피니셔',
+    target: '코어 + 선택 피니셔',
     mainVideo: {
       title: 'One Kettlebell. 30 Minutes. Full Body.',
       meta: '단일 케틀벨 1KB · 30분 · 10종목 3R · 40/20 · 5종목마다 30초 휴식',
       url: 'https://www.youtube.com/watch?v=LW0qc-na_uY',
     },
-    subVideo: {
-      kind: 'finisher',
-      label: '선택 피니셔 · 컨디션 여유 시',
-      optional: true,
+    coreVideo: {
+      title: 'KETTLEBELL CORE WORKOUT // 10 minute abs',
+      meta: 'Samuel Jordan · 단일 케틀벨 1KB · 10분 · 40/20 · 10종목 노리피트',
+      url: 'https://www.youtube.com/watch?v=FBBf_wmUyz0',
+    },
+    finisherVideo: {
       title: 'Kettlebell Arm Workout | Strengthen Biceps, Triceps & Grip',
       meta: 'Forge Day 5 · 10분 · 노리피트',
       url: 'https://www.youtube.com/watch?v=DA5pvzQQNmo',
