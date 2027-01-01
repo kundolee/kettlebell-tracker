@@ -30,8 +30,8 @@ export function createDefaultSyncConfig() {
   return {
     mode: 'repo', // 'repo' | 'gist'
     token: '',
-    owner: '',
-    repo: '',
+    owner: 'kundolee',
+    repo: 'kettlebell-data',
     branch: 'main',
     path: 'data/kettlebell-logs.json',
     gistId: '',
@@ -173,12 +173,21 @@ export function saveLocalPayload(payload) {
 }
 
 export function loadSyncConfig() {
+  const defaults = createDefaultSyncConfig();
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.syncConfig);
-    if (!raw) return createDefaultSyncConfig();
-    return { ...createDefaultSyncConfig(), ...JSON.parse(raw) };
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      ...defaults,
+      ...parsed,
+      owner: parsed.owner?.trim() ? parsed.owner : defaults.owner,
+      repo: parsed.repo?.trim() ? parsed.repo : defaults.repo,
+      branch: parsed.branch?.trim() ? parsed.branch : defaults.branch,
+      path: parsed.path?.trim() ? parsed.path : defaults.path,
+    };
   } catch {
-    return createDefaultSyncConfig();
+    return defaults;
   }
 }
 

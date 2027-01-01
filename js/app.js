@@ -1199,7 +1199,7 @@ function renderSyncTab() {
         <div style="padding:12px 14px; border-bottom:1px solid var(--border-strong);">
           <label class="field">
             <span class="cell-label">PERSONAL ACCESS TOKEN (PAT)</span>
-            <input type="password" class="brutal-input mono-num" name="token" placeholder="${cfg.mode === 'gist' ? 'ghp_... (gist 권한)' : 'github_pat_... (Contents: Read & Write)'}" value="${escapeHtml(cfg.token)}" autocomplete="off" />
+            <input type="password" class="brutal-input mono-num" name="token" placeholder="${cfg.mode === 'gist' ? 'ghp_... (gist 권한)' : 'github_pat_... (Contents: Read & Write)'}" value="${escapeHtml(cfg.token)}" autocomplete="current-password" />
           </label>
         </div>
 
@@ -1207,11 +1207,11 @@ function renderSyncTab() {
           <div class="choice-grid-2x2" style="border-bottom:1px solid var(--border-strong);">
             <label class="form-cell">
               <span class="cell-label">OWNER (아이디)</span>
-              <input type="text" class="brutal-input mono-num" name="owner" placeholder="my-username" value="${escapeHtml(cfg.owner)}" />
+              <input type="text" class="brutal-input mono-num" name="owner" placeholder="kundolee" value="${escapeHtml(cfg.owner || 'kundolee')}" autocomplete="username" />
             </label>
             <label class="form-cell">
               <span class="cell-label">PRIVATE REPO</span>
-              <input type="text" class="brutal-input mono-num" name="repo" placeholder="kettlebell-data" value="${escapeHtml(cfg.repo)}" />
+              <input type="text" class="brutal-input mono-num" name="repo" placeholder="kettlebell-data" value="${escapeHtml(cfg.repo || 'kettlebell-data')}" />
             </label>
             <label class="form-cell" style="border-top:1px solid var(--border-strong);">
               <span class="cell-label">BRANCH</span>
