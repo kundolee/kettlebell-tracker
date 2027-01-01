@@ -1080,6 +1080,7 @@ function renderCheckupReportSection() {
             <input type="date" class="brutal-input mono-num" style="width:152px;" name="d3StartDate" value="${escapeHtml(d3.startDate)}" />
           </label>
           <button type="button" class="btn btn-primary btn-sm" id="start-d3-today-btn">오늘부터 D3 복용 시작</button>
+          ${d3.startDate ? `<button type="button" class="btn btn-secondary btn-sm" id="reset-d3-start-btn">시작일 초기화</button>` : ''}
           <button type="button" class="btn btn-secondary btn-sm" id="toggle-d3-phase-btn">
             ${d3.phase === 'maintenance' ? '교정기로 되돌리기' : '재검 완료 → 유지기 전환'}
           </button>
@@ -1693,6 +1694,23 @@ function bindEvents() {
         },
       };
       persistPayloadAndMaybeSync('D3 90-DAY TRACKER STARTED');
+      renderAll();
+      return;
+    }
+
+    if (e.target.closest('#reset-d3-start-btn')) {
+      const hp = state.payload.healthProfile || {};
+      state.payload.healthProfile = {
+        ...hp,
+        updatedAt: new Date().toISOString(),
+        vitaminDPlan: {
+          startDate: '',
+          doseIU: Number(hp.vitaminDPlan?.doseIU) > 0 ? Number(hp.vitaminDPlan.doseIU) : 4000,
+          targetDays: Number(hp.vitaminDPlan?.targetDays) > 0 ? Number(hp.vitaminDPlan.targetDays) : 90,
+          phase: 'correction',
+        },
+      };
+      persistPayloadAndMaybeSync('D3 START DATE RESET');
       renderAll();
       return;
     }
