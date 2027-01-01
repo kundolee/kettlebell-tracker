@@ -50,8 +50,8 @@
   --tint-coral: rgba(243, 201, 182, 0.72);
   --tint-pink: rgba(239, 212, 212, 0.72);
 
-  --grid-line: rgba(0, 0, 0, 0.055);
-  --block-opacity: 0.95;
+  --grid-line: rgba(0, 0, 0, 0.048);
+  --block-opacity: 0.72;
   --chart-track: rgba(0, 0, 0, 0.08);
   --chart-ref: rgba(0, 0, 0, 0.14);
   --row-hover: rgba(0, 0, 0, 0.045);
@@ -84,8 +84,8 @@ html[data-theme="dark"] {
   --tint-coral: rgba(243, 201, 182, 0.24);
   --tint-pink: rgba(239, 212, 212, 0.24);
 
-  --grid-line: rgba(255, 255, 255, 0.06);
-  --block-opacity: 0.28;
+  --grid-line: rgba(255, 255, 255, 0.055);
+  --block-opacity: 0.22;
   --chart-track: rgba(255, 255, 255, 0.1);
   --chart-ref: rgba(255, 255, 255, 0.18);
   --row-hover: rgba(255, 255, 255, 0.06);
@@ -197,15 +197,15 @@ button {
 }
 
 /* ============================================================================
-   Shell & Glass Slab Primitives
+   Shell & Glass Slab Primitives (Focused Editorial Single-Column)
    ============================================================================ */
 .app-shell {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 1140px;
+  max-width: 860px;
   margin: 0 auto;
-  padding: calc(12px + env(safe-area-inset-top)) 12px calc(86px + env(safe-area-inset-bottom));
+  padding: calc(14px + env(safe-area-inset-top)) 12px calc(86px + env(safe-area-inset-bottom));
 }
 
 .glass-slab {
@@ -216,6 +216,16 @@ button {
   box-shadow: var(--glass-rim);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.glass-slab.slab-primary {
+  box-shadow: var(--glass-rim), var(--brutal-shadow);
+  background-color: var(--glass-surface-strong);
+}
+
+.glass-slab.slab-secondary {
+  border-width: 1px;
+  background-color: var(--glass-surface-subtle);
 }
 
 .glass-tint-lime { background-color: var(--tint-lime); }
@@ -498,11 +508,143 @@ button {
 .tab-panel {
   display: none;
   flex-direction: column;
-  gap: 14px;
+  gap: 20px;
 }
 
 .tab-panel.active {
   display: flex;
+}
+
+/* Sequential Step 01 Hero Layout */
+.hero-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1.5px solid var(--border-strong);
+  background: var(--glass-surface-subtle);
+}
+
+.hero-day-switcher {
+  display: inline-flex;
+  border: 1.5px solid var(--border-strong);
+  background: var(--glass-surface-strong);
+}
+
+.day-switch-btn {
+  border: 0;
+  border-right: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.day-switch-btn:last-child {
+  border-right: 0;
+}
+
+.day-switch-btn:hover {
+  background: var(--row-hover);
+}
+
+.day-switch-btn.active {
+  background: var(--ink);
+  color: var(--canvas);
+}
+
+.hero-main-band {
+  padding: 18px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hero-headline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hero-cycle-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.hero-title-lg {
+  margin: 4px 0 0;
+  font-size: clamp(22px, 4.8vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.hero-protocol-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  opacity: 0.86;
+}
+
+.hero-pace-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--glass-surface-strong);
+  font-size: 12.5px;
+}
+
+.hero-pace-inline strong {
+  font-weight: 700;
+}
+
+/* Compact Step 02 Controls */
+.log-meta-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.choice-strip-4 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.choice-strip-4 .matrix-btn:nth-child(2n),
+.choice-strip-4 .toggle-cell:nth-child(2n) {
+  border-right: 0;
+}
+
+.choice-strip-4 .matrix-btn:nth-child(n+3),
+.choice-strip-4 .toggle-cell:nth-child(n+3) {
+  border-bottom: 0;
+}
+
+.brutal-input-slim {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  background: var(--glass-input);
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+}
+
+.brutal-input-slim:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
 
 .slab-bar {
@@ -1679,10 +1821,31 @@ html[data-theme="dark"] .matrix-table thead th {
   }
 }
 
+@media (min-width: 640px) {
+  .choice-strip-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .choice-strip-4 .matrix-btn,
+  .choice-strip-4 .toggle-cell {
+    border-bottom: 0;
+    border-right: 1px solid var(--border-strong);
+  }
+  .choice-strip-4 .matrix-btn:nth-child(2n),
+  .choice-strip-4 .toggle-cell:nth-child(2n) {
+    border-right: 1px solid var(--border-strong);
+  }
+  .choice-strip-4 .matrix-btn:last-child,
+  .choice-strip-4 .toggle-cell:last-child {
+    border-right: 0;
+  }
+}
+
 @media (max-width: 480px) {
+  .log-meta-strip,
   .form-matrix-row {
     grid-template-columns: 1fr 1fr;
   }
+  .log-meta-strip .form-cell-date,
   .form-matrix-row .form-cell-date {
     grid-column: 1 / -1;
     border-right: 0;
