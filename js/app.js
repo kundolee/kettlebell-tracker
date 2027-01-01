@@ -1338,7 +1338,6 @@ function renderSyncTab() {
 
   const cfg = state.syncConfig;
   const configured = isSyncConfigured(cfg);
-  const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
 
   panel.innerHTML = `
     <!-- 01: 동기화 상태 요약 (Read-only info) -->
@@ -1436,12 +1435,12 @@ function renderSyncTab() {
       ` : ''}
     </section>
 
-    <!-- 03: 백업 · 복원 · 테마 · 2분 가이드 -->
+    <!-- 03: 백업 · 복원 · 2분 가이드 -->
     <section class="glass-slab slab-secondary">
       <div class="slab-bar">
         <div class="slab-bar-title">
           <span class="mono-tag">03 · TOOLS</span>
-          <h2>백업 · 복원 · 테마</h2>
+          <h2>백업 · 복원</h2>
         </div>
       </div>
       <div class="slab-body">
@@ -1452,7 +1451,6 @@ function renderSyncTab() {
             JSON 복원
             <input type="file" id="import-json-input" accept="application/json,.json" hidden />
           </label>
-          <button type="button" class="btn btn-secondary btn-sm" id="switch-theme-sync-btn">테마: ${currentTheme === 'dark' ? 'DARK' : 'LIGHT'}</button>
           <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">로컬 데이터 초기화</button>
         </div>
       </div>
@@ -1490,10 +1488,9 @@ function bindEvents() {
       return;
     }
 
-    if (e.target.closest('#theme-toggle-btn') || e.target.closest('#switch-theme-sync-btn')) {
+    if (e.target.closest('#theme-toggle-btn')) {
       const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       applyTheme(next);
-      if (state.tab === 'sync') renderSyncTab();
       return;
     }
 
