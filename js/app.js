@@ -23,7 +23,6 @@ import {
   createDefaultSyncConfig,
   createEmptyPayload,
   exportPayloadAsJson,
-  generateSampleLogs,
   isSyncConfigured,
   loadLocalPayload,
   loadSyncConfig,
@@ -693,7 +692,7 @@ function renderAnalysisTab() {
           <h2>기간별 달성도 (1일 · 1주일 · 1달)</h2>
         </div>
         ${analysis.totalSessions === 0
-          ? `<button type="button" class="btn btn-secondary btn-sm" id="load-sample-inline-btn">샘플 2사이클 체험</button>`
+          ? `<span class="mono-label">NO RECORDS YET</span>`
           : `<span class="mono-label">누적 ${analysis.totalSessions}회 · ${analysis.completedCycles}바퀴 · 평균 ${analysis.avgScore}점</span>`}
       </div>
 
@@ -772,7 +771,7 @@ function renderAnalysisTab() {
       ${recentLogs.length === 0 ? `
         <div class="empty-cell">
           <strong>표시할 수행 데이터가 없습니다.</strong><br>
-          <span style="opacity:0.75;">'01 오늘' 탭에서 첫 기록을 남기거나 위 <strong>샘플 2사이클 체험</strong> 버튼으로 차트와 증진 판정을 확인해 보세요.</span>
+          <span style="opacity:0.75;">'01 오늘' 탭에서 첫 운동 기록을 남기면 차트와 증진 판정이 자동으로 표시됩니다.</span>
         </div>
       ` : `
         <div class="chart-wrap">
@@ -1186,7 +1185,7 @@ function renderHistoryTab() {
       ${filtered.length === 0 ? `
         <div class="empty-cell">
           <strong>표시할 운동 기록이 없습니다.</strong><br>
-          <span style="opacity:0.75;">'01 오늘' 탭에서 첫 기록을 남기거나 '04 동기화' 탭에서 샘플 데이터를 불러와 보세요.</span>
+          <span style="opacity:0.75;">'01 오늘' 탭에서 첫 운동 기록을 남겨 보세요.</span>
         </div>
       ` : `
         <!-- Desktop Spreadsheet Table -->
@@ -1437,22 +1436,22 @@ function renderSyncTab() {
       ` : ''}
     </section>
 
-    <!-- 03: 백업 · 샘플 체험 · 테마 · 2분 가이드 -->
+    <!-- 03: 백업 · 복원 · 테마 · 2분 가이드 -->
     <section class="glass-slab slab-secondary">
       <div class="slab-bar">
         <div class="slab-bar-title">
           <span class="mono-tag">03 · TOOLS</span>
-          <h2>백업 · 샘플 체험 · 테마</h2>
+          <h2>백업 · 복원 · 테마</h2>
         </div>
       </div>
       <div class="slab-body">
         <div class="action-strip">
+          <button type="button" class="btn btn-secondary btn-sm" id="force-pull-sync-btn">GitHub에서 지금 불러오기</button>
           <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">JSON 백업</button>
           <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
             JSON 복원
             <input type="file" id="import-json-input" accept="application/json,.json" hidden />
           </label>
-          <button type="button" class="btn btn-secondary btn-sm" id="load-sample-btn">샘플 2사이클 체험</button>
           <button type="button" class="btn btn-secondary btn-sm" id="switch-theme-sync-btn">테마: ${currentTheme === 'dark' ? 'DARK' : 'LIGHT'}</button>
           <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">로컬 데이터 초기화</button>
         </div>
@@ -1649,14 +1648,8 @@ function bindEvents() {
       return;
     }
 
-    if (e.target.closest('#load-sample-btn') || e.target.closest('#load-sample-inline-btn')) {
-      const samples = generateSampleLogs();
-      const nonSample = state.payload.logs.filter((l) => !l.isSample);
-      state.payload.logs = [...nonSample, ...samples];
-      persistPayloadAndMaybeSync('SAMPLE 2 CYCLES LOADED');
-      state.form = createDefaultForm();
-      renderAll();
-      if (state.tab !== 'analysis') switchTab('analysis');
+    if (e.target.closest('#force-pull-sync-btn')) {
+      runSync({ pushIfChanged: false, silent: false });
       return;
     }
 
@@ -1735,8 +1728,8 @@ function bindEvents() {
 
     if (e.target.closest('#reset-all-btn')) {
       openConfirmModal(
-        '로컬 데이터 전체 초기화',
-        '이 브라우저의 운동 기록과 검진 입력값이 모두 삭제됩니다.',
+        '로컬 캐시 초기화',
+        '이 브라우저에 임시 저장된 캐시만 비웁니다. GitHub 비공개 저장소에 백업된 기록은 삭제되지 않으며, 다시 동기화하면 언제든 불러올 수 있습니다.',
         '초기화',
         () => {
           state.payload = createEmptyPayload();

@@ -386,7 +386,11 @@ export async function syncWithGitHub(config, localPayload, { pushIfChanged = tru
 
     try {
       merged.updatedAt = new Date().toISOString();
-      await pushToRepo(config, merged, remote.sha);
+      const remotePayload = {
+        ...merged,
+        logs: (merged.logs || []).filter((l) => !l.isSample),
+      };
+      await pushToRepo(config, remotePayload, remote.sha);
       const updatedConfig = saveSyncConfig({
         ...config,
         lastSyncedAt: new Date().toISOString(),
