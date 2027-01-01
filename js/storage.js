@@ -10,6 +10,15 @@ export const STORAGE_KEYS = {
   theme: 'kb_v3_theme',
 };
 
+export function createDefaultVitaminDPlan() {
+  return {
+    startDate: '',
+    doseIU: 4000,
+    targetDays: 90,
+    phase: 'correction', // 'correction' | 'maintenance'
+  };
+}
+
 export function createEmptyPayload() {
   return {
     version: 3,
@@ -20,6 +29,9 @@ export function createEmptyPayload() {
       checkupDate: '',
       updatedAt: '',
       values: {},
+      baselineMetrics: null,
+      vitaminDPlan: createDefaultVitaminDPlan(),
+      summaryFindings: [],
     },
   };
 }
@@ -125,10 +137,26 @@ export function mergePayloads(local, remote) {
     return String(x.createdAt || '').localeCompare(String(y.createdAt || ''));
   });
 
-  const hpA = a.healthProfile || { checkupDate: '', updatedAt: '', values: {} };
-  const hpB = b.healthProfile || { checkupDate: '', updatedAt: '', values: {} };
-  const healthProfile =
-    toTimestamp(hpB.updatedAt) > toTimestamp(hpA.updatedAt) ? { ...hpB } : { ...hpA };
+  const hpA = a.healthProfile || {};
+  const hpB = b.healthProfile || {};
+  const winnerHp = toTimestamp(hpB.updatedAt) > toTimestamp(hpA.updatedAt) ? hpB : hpA;
+  const fallbackHp = winnerHp === hpB ? hpA : hpB;
+  const healthProfile = {
+    checkupDate: winnerHp.checkupDate || fallbackHp.checkupDate || '',
+    updatedAt: winnerHp.updatedAt || fallbackHp.updatedAt || '',
+    values: winnerHp.values && Object.keys(winnerHp.values).length ? { ...winnerHp.values } : { ...(fallbackHp.values || {}) },
+    baselineMetrics: winnerHp.baselineMetrics ?? fallbackHp.baselineMetrics ?? null,
+    vitaminDPlan: {
+      ...createDefaultVitaminDPlan(),
+      ...(fallbackHp.vitaminDPlan || {}),
+      ...(winnerHp.vitaminDPlan || {}),
+    },
+    summaryFindings: Array.isArray(winnerHp.summaryFindings) && winnerHp.summaryFindings.length
+      ? [...winnerHp.summaryFindings]
+      : Array.isArray(fallbackHp.summaryFindings)
+        ? [...fallbackHp.summaryFindings]
+        : [],
+  };
 
   const latestTs = Math.max(toTimestamp(a.updatedAt), toTimestamp(b.updatedAt));
   return {
@@ -152,12 +180,23 @@ export function loadLocalPayload() {
 }
 
 export function saveLocalPayload(payload) {
+  const hp = payload.healthProfile || {};
   const normalized = {
     version: 3,
     updatedAt: payload.updatedAt || new Date().toISOString(),
     logs: Array.isArray(payload.logs) ? payload.logs : [],
     deletedIds: payload.deletedIds && typeof payload.deletedIds === 'object' ? payload.deletedIds : {},
-    healthProfile: payload.healthProfile || { checkupDate: '', updatedAt: '', values: {} },
+    healthProfile: {
+      checkupDate: hp.checkupDate || '',
+      updatedAt: hp.updatedAt || '',
+      values: hp.values && typeof hp.values === 'object' ? hp.values : {},
+      baselineMetrics: hp.baselineMetrics ?? null,
+      vitaminDPlan: {
+        ...createDefaultVitaminDPlan(),
+        ...(hp.vitaminDPlan || {}),
+      },
+      summaryFindings: Array.isArray(hp.summaryFindings) ? hp.summaryFindings : [],
+    },
   };
   localStorage.setItem(STORAGE_KEYS.payload, JSON.stringify(normalized));
   return normalized;

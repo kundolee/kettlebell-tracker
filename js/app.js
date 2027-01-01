@@ -379,7 +379,7 @@ function renderTodayTab() {
   const panel = document.getElementById('panel-today');
   if (!panel) return;
 
-  const analysis = analyzeOverallDirection(state.payload.logs);
+  const analysis = analyzeOverallDirection(state.payload.logs, undefined, state.payload.healthProfile);
   const next = analysis.nextSession;
   const selectedDay = Number(state.form.day) || 1;
   const routine = ROUTINE_MAP[selectedDay] || ROUTINES[0];
@@ -585,6 +585,7 @@ function renderTodayTab() {
         <div class="form-section">
           <div class="form-section-head">
             <span class="mono-label">04 · 건강 습관 원탭 (토글)</span>
+            <span class="mono-tag ${analysis.healthIntegration.vitaminD.status === 'retest_due' ? 'tag-coral' : analysis.healthIntegration.vitaminD.status === 'maintenance' ? 'tag-success' : analysis.healthIntegration.vitaminD.status === 'correcting' ? 'tag-lime' : ''}">${escapeHtml(analysis.healthIntegration.vitaminD.shortTag)}</span>
           </div>
           <div class="btn-tray btn-tray-4">
             ${DAILY_HABITS.map((h) => {
@@ -679,7 +680,7 @@ function renderAnalysisTab() {
   const panel = document.getElementById('panel-analysis');
   if (!panel) return;
 
-  const analysis = analyzeOverallDirection(state.payload.logs);
+  const analysis = analyzeOverallDirection(state.payload.logs, undefined, state.payload.healthProfile);
   const hp = state.payload.healthProfile || { checkupDate: '', values: {} };
   const recentLogs = sortLogsChronologically(state.payload.logs).slice(-12);
   const filledCheckupCount = HEALTH_CHECKPOINT_TEMPLATES.filter((t) => hp.values?.[t.id]?.trim()).length;
@@ -893,6 +894,26 @@ function renderAnalysisTab() {
         <span class="mono-tag tag-solid">CORR</span>
         <div>${escapeHtml(analysis.correlationInsight)}</div>
       </div>
+      ${analysis.healthIntegration.hasBaseline || analysis.healthIntegration.vitaminD.startDate ? `
+        <div class="d3-tracker-box">
+          <div class="d3-tracker-head">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="mono-tag tag-solid">D3 PLAN</span>
+              <strong style="font-size:12.5px;">${escapeHtml(analysis.healthIntegration.vitaminD.label)}</strong>
+            </div>
+            <span class="mono-label">${analysis.healthIntegration.vitaminD.retestDate ? `재검 ${escapeHtml(analysis.healthIntegration.vitaminD.retestDate)}` : `${analysis.healthIntegration.vitaminD.progressPct}%`}</span>
+          </div>
+          <div class="d3-tracker-bar">
+            <div class="d3-tracker-fill ${analysis.healthIntegration.vitaminD.status === 'maintenance' ? 'is-maintenance' : analysis.healthIntegration.vitaminD.status === 'retest_due' ? 'is-retest' : ''}" style="width:${analysis.healthIntegration.vitaminD.progressPct}%;"></div>
+          </div>
+          <div class="small" style="font-size:12px;">${escapeHtml(analysis.healthIntegration.vitaminD.advice)}</div>
+        </div>
+      ` : ''}
+      ${analysis.healthIntegration.highlights.length ? `
+        <ul class="checkup-highlights">
+          ${analysis.healthIntegration.highlights.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}
+        </ul>
+      ` : ''}
     </section>
 
     <!-- 05: 비공개 건강검진 체크포인트 (접이식) -->
@@ -980,6 +1001,172 @@ function renderDrawerContent(log, ev) {
         <button type="button" class="btn btn-danger btn-sm" data-delete-log="${escapeHtml(log.id)}">삭제</button>
       </div>
     </div>
+  `;
+}
+
+function renderCheckupReportSection() {
+  const hp = state.payload.healthProfile || {};
+  const metrics = hp.baselineMetrics && typeof hp.baselineMetrics === 'object' ? hp.baselineMetrics : null;
+  const findings = Array.isArray(hp.summaryFindings) ? hp.summaryFindings : [];
+  const attentionFindings = findings.filter((f) => f.status !== 'normal');
+  const normalFindings = findings.filter((f) => f.status === 'normal');
+  const analysis = analyzeOverallDirection(state.payload.logs, undefined, hp);
+  const d3 = analysis.healthIntegration.vitaminD;
+
+  const hasReport = Boolean(metrics || findings.length > 0);
+  const statusTag = (st) => {
+    if (st === 'alert') return '<span class="mono-tag tag-pink">집중 관리</span>';
+    if (st === 'warn') return '<span class="mono-tag tag-coral">주의</span>';
+    return '<span class="mono-tag tag-mint">정상</span>';
+  };
+
+  if (!hasReport) {
+    return `
+      <section class="glass-slab slab-secondary">
+        <div class="slab-bar">
+          <div class="slab-bar-title">
+            <span class="mono-tag">02 · CHECKUP</span>
+            <h2>건강검진 진단 리포트</h2>
+          </div>
+          <span class="mono-label">PRIVATE</span>
+        </div>
+        <div class="empty-cell">
+          <strong>저장된 건강검진 진단 리포트가 없습니다.</strong><br>
+          <span style="opacity:0.78;">'04 동기화'에서 비공개 저장소(<span class="inline-code">kettlebell-data</span>)와 동기화하거나 '02 분석 → 05 비공개 건강검진 체크포인트'에서 직접 입력할 수 있습니다.</span>
+        </div>
+      </section>
+    `;
+  }
+
+  return `
+    <section class="glass-slab">
+      <div class="slab-bar">
+        <div class="slab-bar-title">
+          <span class="mono-tag tag-solid">02 · CHECKUP</span>
+          <h2>건강검진 진단 리포트${hp.checkupDate ? ` (${escapeHtml(hp.checkupDate)})` : ''}</h2>
+        </div>
+        <span class="mono-label">PRIVATE REPO</span>
+      </div>
+
+      ${metrics ? `
+        <div class="kpi-strip" style="border-bottom:1px solid var(--hairline);">
+          <div class="kpi-cell">
+            <span class="kpi-key">체중 → 목표</span>
+            <span class="kpi-val kpi-val-sm mono-num">${escapeHtml(metrics.weightKg ?? '—')} → &lt;${escapeHtml(metrics.targetWeightKg ?? '—')}kg</span>
+            <span class="kpi-sub">BMI ${escapeHtml(metrics.bmi ?? '—')} · 허리 ${escapeHtml(metrics.waistCm ?? '—')}cm</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-key">LDL / HDL / TG</span>
+            <span class="kpi-val kpi-val-sm mono-num">${escapeHtml(metrics.ldl ?? '—')} / ${escapeHtml(metrics.hdl ?? '—')} / ${escapeHtml(metrics.tg ?? '—')}</span>
+            <span class="kpi-sub">총콜레스테롤 ${escapeHtml(metrics.totalChol ?? '—')} mg/dL</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-key">비타민 D → 목표</span>
+            <span class="kpi-val kpi-val-sm mono-num">${escapeHtml(metrics.vitaminD ?? '—')} → ${escapeHtml(metrics.targetVitaminD ?? '30.1')}+</span>
+            <span class="kpi-sub">칼슘 ${escapeHtml(metrics.calcium ?? '—')} · e-GFR ${escapeHtml(metrics.egfr ?? '—')} 정상</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-key">혈압 / 혈당 / 나이</span>
+            <span class="kpi-val kpi-val-sm mono-num">${escapeHtml(metrics.bpSys ?? '—')}/${escapeHtml(metrics.bpDia ?? '—')} · ${escapeHtml(metrics.glucose ?? '—')}</span>
+            <span class="kpi-sub">HbA1c ${escapeHtml(metrics.hba1c ?? '—')}% · 심뇌혈관 ${escapeHtml(metrics.cardioAge ?? '—')}세</span>
+          </div>
+        </div>
+      ` : ''}
+
+      <!-- Vitamin D3 90-day correction & maintenance tracker -->
+      <div class="d3-tracker-box">
+        <div class="d3-tracker-head">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="mono-tag tag-solid">VITAMIN D3</span>
+            <strong style="font-size:13px;">${escapeHtml(d3.label)}</strong>
+          </div>
+          <span class="mono-label">
+            ${d3.startDate ? `시작 ${escapeHtml(d3.startDate)}${d3.retestDate ? ` · 재검 ${escapeHtml(d3.retestDate)}` : ''}` : '시작일 미지정'}
+          </span>
+        </div>
+
+        <div class="d3-tracker-bar">
+          <div class="d3-tracker-fill ${d3.status === 'maintenance' ? 'is-maintenance' : d3.status === 'retest_due' ? 'is-retest' : ''}" style="width:${d3.progressPct}%;"></div>
+        </div>
+
+        <div class="d3-phase-note">
+          <strong>복용 기간 가이드:</strong> 1단계 교정기(<strong>4,000~5,000IU × 90일</strong>, 아침·점심 식사 직후) → 내과 25-OH 혈액 재검(<strong>30.1 이상</strong> 확인) → 2단계 유지기(<strong>1,000~2,000IU 꾸준히 유지</strong> · 겨울철 필수, 연 1회 정기검진 추적).
+          <br><span style="opacity:0.86;">${escapeHtml(d3.advice)}</span>
+        </div>
+
+        <div class="d3-controls">
+          <label style="display:inline-flex; align-items:center; gap:6px;">
+            <span class="mono-label">시작일</span>
+            <input type="date" class="brutal-input mono-num" style="width:152px;" name="d3StartDate" value="${escapeHtml(d3.startDate)}" />
+          </label>
+          <button type="button" class="btn btn-primary btn-sm" id="start-d3-today-btn">오늘부터 D3 복용 시작</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="toggle-d3-phase-btn">
+            ${d3.phase === 'maintenance' ? '교정기로 되돌리기' : '재검 완료 → 유지기 전환'}
+          </button>
+        </div>
+      </div>
+
+      ${attentionFindings.length ? `
+        <div class="slab-bar" style="border-top:0;">
+          <div class="slab-bar-title">
+            <span class="mono-tag tag-pink">PRIORITY</span>
+            <h2>집중 관리 항목 (${attentionFindings.length})</h2>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="matrix-table">
+            <thead>
+              <tr>
+                <th>항목</th>
+                <th>검진 수치</th>
+                <th>참고/목표</th>
+                <th class="cell-center">상태</th>
+                <th>실천 액션</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${attentionFindings.map((f) => `
+                <tr>
+                  <td class="cell-nowrap"><strong>${escapeHtml(f.item)}</strong></td>
+                  <td class="mono-num cell-nowrap">${escapeHtml(f.value)}</td>
+                  <td class="mono-num cell-nowrap">${escapeHtml(f.reference)}</td>
+                  <td class="cell-center cell-nowrap">${statusTag(f.status)}</td>
+                  <td>${escapeHtml(f.note)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : ''}
+
+      ${normalFindings.length ? `
+        <details class="brutal-details" style="border-top:1px solid var(--border-strong);">
+          <summary>정상 확인 항목 전체 (${normalFindings.length}개 묶음)</summary>
+          <div class="table-scroll">
+            <table class="matrix-table">
+              <thead>
+                <tr>
+                  <th>항목</th>
+                  <th>결과 요약</th>
+                  <th class="cell-center">상태</th>
+                  <th>비고</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${normalFindings.map((f) => `
+                  <tr>
+                    <td class="cell-nowrap"><strong>${escapeHtml(f.item)}</strong></td>
+                    <td class="mono-num">${escapeHtml(f.value)}</td>
+                    <td class="cell-center cell-nowrap">${statusTag(f.status)}</td>
+                    <td>${escapeHtml(f.note)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      ` : ''}
+    </section>
   `;
 }
 
@@ -1107,10 +1294,12 @@ function renderHistoryTab() {
       `}
     </section>
 
+    ${renderCheckupReportSection()}
+
     <!-- Collapsible VER 3.0 Master Routine Chart -->
-    <section class="glass-slab">
+    <section class="glass-slab slab-secondary">
       <details class="brutal-details">
-        <summary>VER 3.0 전체 루틴 기준표 펼쳐보기</summary>
+        <summary>03 · VER 3.0 전체 루틴 기준표 (본 운동 · 코어 · 피니셔)</summary>
         <div>
           <div style="padding:10px 14px; border-bottom:1px solid var(--border-strong); background:var(--tint-cream); font-size:12px;">
             <strong>운용 원칙:</strong> ${escapeHtml(PROGRAM_META.principles)}
@@ -1511,6 +1700,41 @@ function bindEvents() {
       return;
     }
 
+    if (e.target.closest('#start-d3-today-btn')) {
+      const hp = state.payload.healthProfile || {};
+      state.payload.healthProfile = {
+        ...hp,
+        updatedAt: new Date().toISOString(),
+        vitaminDPlan: {
+          startDate: getLocalDateString(),
+          doseIU: Number(hp.vitaminDPlan?.doseIU) > 0 ? Number(hp.vitaminDPlan.doseIU) : 4000,
+          targetDays: Number(hp.vitaminDPlan?.targetDays) > 0 ? Number(hp.vitaminDPlan.targetDays) : 90,
+          phase: 'correction',
+        },
+      };
+      persistPayloadAndMaybeSync('D3 90-DAY TRACKER STARTED');
+      renderAll();
+      return;
+    }
+
+    if (e.target.closest('#toggle-d3-phase-btn')) {
+      const hp = state.payload.healthProfile || {};
+      const nextPhase = hp.vitaminDPlan?.phase === 'maintenance' ? 'correction' : 'maintenance';
+      state.payload.healthProfile = {
+        ...hp,
+        updatedAt: new Date().toISOString(),
+        vitaminDPlan: {
+          startDate: hp.vitaminDPlan?.startDate || '',
+          doseIU: Number(hp.vitaminDPlan?.doseIU) > 0 ? Number(hp.vitaminDPlan.doseIU) : 4000,
+          targetDays: Number(hp.vitaminDPlan?.targetDays) > 0 ? Number(hp.vitaminDPlan.targetDays) : 90,
+          phase: nextPhase,
+        },
+      };
+      persistPayloadAndMaybeSync(nextPhase === 'maintenance' ? 'D3 MAINTENANCE MODE' : 'D3 CORRECTION MODE');
+      renderAll();
+      return;
+    }
+
     if (e.target.closest('#reset-all-btn')) {
       openConfirmModal(
         '로컬 데이터 전체 초기화',
@@ -1546,6 +1770,23 @@ function bindEvents() {
   });
 
   document.addEventListener('change', (e) => {
+    if (e.target.matches('[name="d3StartDate"]')) {
+      const hp = state.payload.healthProfile || {};
+      state.payload.healthProfile = {
+        ...hp,
+        updatedAt: new Date().toISOString(),
+        vitaminDPlan: {
+          startDate: e.target.value || '',
+          doseIU: Number(hp.vitaminDPlan?.doseIU) > 0 ? Number(hp.vitaminDPlan.doseIU) : 4000,
+          targetDays: Number(hp.vitaminDPlan?.targetDays) > 0 ? Number(hp.vitaminDPlan.targetDays) : 90,
+          phase: hp.vitaminDPlan?.phase === 'maintenance' ? 'maintenance' : 'correction',
+        },
+      };
+      persistPayloadAndMaybeSync('D3 START DATE SAVED');
+      renderAll();
+      return;
+    }
+
     if (e.target.id === 'form-day-select') {
       const d = Number(e.target.value);
       state.form.day = d;
@@ -1638,13 +1879,15 @@ function bindEvents() {
       HEALTH_CHECKPOINT_TEMPLATES.forEach((tpl) => {
         values[tpl.id] = String(fd.get(`hp_${tpl.id}`) || '').trim();
       });
+      const existingHp = state.payload.healthProfile || {};
       state.payload.healthProfile = {
+        ...existingHp,
         checkupDate: String(fd.get('checkupDate') || ''),
         updatedAt: new Date().toISOString(),
         values,
       };
       persistPayloadAndMaybeSync('CHECKUP PROFILE SAVED');
-      renderAnalysisTab();
+      renderAll();
       return;
     }
 

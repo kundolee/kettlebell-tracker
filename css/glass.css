@@ -1641,6 +1641,75 @@ html[data-theme="dark"] .brutal-select {
 .habit-meter-fill.lilac { background: var(--block-lilac); border-right: 1px solid #000000; }
 .habit-meter-fill.cream { background: var(--block-cream); border-right: 1px solid #000000; }
 
+/* Vitamin D3 90-Day Correction Tracker & Checkup Report */
+.d3-tracker-box {
+  padding: 13px 14px;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--tint-cream);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.d3-tracker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.d3-tracker-bar {
+  height: 14px;
+  width: 100%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--canvas);
+  position: relative;
+}
+
+.d3-tracker-fill {
+  height: 100%;
+  background: var(--block-lime);
+  border-right: 1.5px solid var(--border-strong);
+  transition: width 0.35s ease;
+}
+
+.d3-tracker-fill.is-maintenance,
+.d3-tracker-fill.is-retest {
+  background: var(--semantic-success);
+}
+
+.d3-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.d3-phase-note {
+  padding: 8px 10px;
+  border-left: 3px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.5);
+  font-size: 12px;
+  cursor: default;
+}
+
+html[data-theme="dark"] .d3-phase-note {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.checkup-highlights {
+  margin: 0;
+  padding: 10px 14px 10px 28px;
+  border-top: 1px dashed var(--tag-static-border);
+  background: var(--glass-surface-subtle);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 /* ============================================================================
    History Filter Bar & Log Matrix
    ============================================================================ */

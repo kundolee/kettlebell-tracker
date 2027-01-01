@@ -483,15 +483,168 @@ export function analyzeProgressionByDay(logs = []) {
 }
 
 /**
+ * 건강검진 기준치 & 비타민 D3 90일 교정 계획 통합 분석 (개인 수치 하드코딩 없음)
+ * @param {Array} logs
+ * @param {Object|null} healthProfile
+ * @param {string} todayStr
+ */
+export function analyzeHealthIntegration(logs = [], healthProfile = null, todayStr = getLocalDateString()) {
+  const sorted = sortLogsChronologically(logs);
+  const hp = healthProfile && typeof healthProfile === 'object' ? healthProfile : {};
+  const metrics = hp.baselineMetrics && typeof hp.baselineMetrics === 'object' ? hp.baselineMetrics : null;
+  const plan = hp.vitaminDPlan && typeof hp.vitaminDPlan === 'object' ? hp.vitaminDPlan : {};
+  const startDate = typeof plan.startDate === 'string' ? plan.startDate.trim() : '';
+  const doseIU = Number(plan.doseIU) > 0 ? Number(plan.doseIU) : 4000;
+  const targetDays = Number(plan.targetDays) > 0 ? Number(plan.targetDays) : 90;
+  const phase = plan.phase === 'maintenance' ? 'maintenance' : 'correction';
+
+  let vitaminD;
+  if (phase === 'maintenance') {
+    const elapsedDays = startDate ? Math.max(0, diffCalendarDays(startDate, todayStr)) : 0;
+    vitaminD = {
+      status: 'maintenance',
+      phase: 'maintenance',
+      startDate,
+      doseIU,
+      targetDays,
+      elapsedDays,
+      remainingDays: 0,
+      progressPct: 100,
+      retestDate: '',
+      d3CheckedSessions: sorted.filter((l) => Boolean(l.habits?.vitaminD)).length,
+      shortTag: 'D3 유지기',
+      label: '유지기 (1,000~2,000IU 꾸준 섭취)',
+      advice: '교정 이후 1,000~2,000IU 유지 용량(또는 5,000IU 격일)으로 일조량 적은 계절과 연 1회 정기검진까지 이어가세요.',
+    };
+  } else if (!startDate) {
+    vitaminD = {
+      status: 'not_started',
+      phase: 'correction',
+      startDate: '',
+      doseIU,
+      targetDays,
+      elapsedDays: 0,
+      remainingDays: targetDays,
+      progressPct: 0,
+      retestDate: '',
+      d3CheckedSessions: sorted.filter((l) => Boolean(l.habits?.vitaminD)).length,
+      shortTag: 'D3 시작 전',
+      label: '복용 시작 전',
+      advice: '비타민 D3 구매 후 복용 시작을 누르면 90일 교정 카운트다운과 혈액 재검 예정일이 자동 계산됩니다.',
+    };
+  } else {
+    const elapsedDays = Math.max(0, diffCalendarDays(startDate, todayStr));
+    const remainingDays = Math.max(0, targetDays - elapsedDays);
+    const progressPct = Math.min(100, Math.round((elapsedDays / targetDays) * 100));
+    const startDt = parseLocalDateNoon(startDate);
+    let retestDate = '';
+    if (startDt) {
+      startDt.setDate(startDt.getDate() + targetDays);
+      retestDate = getLocalDateString(startDt);
+    }
+    const d3CheckedSessions = sorted.filter(
+      (l) => diffCalendarDays(startDate, l.date) >= 0 && Boolean(l.habits?.vitaminD),
+    ).length;
+
+    if (elapsedDays >= targetDays) {
+      vitaminD = {
+        status: 'retest_due',
+        phase: 'correction',
+        startDate,
+        doseIU,
+        targetDays,
+        elapsedDays,
+        remainingDays: 0,
+        progressPct: 100,
+        retestDate,
+        d3CheckedSessions,
+        shortTag: 'D3 재검 시점',
+        label: `교정 ${targetDays}일 완료 · 재검 권장`,
+        advice: `교정 기간이 완료되었습니다. 내과 25-OH 혈액검사로 30.1 이상 회복 여부를 확인한 뒤 유지기로 전환하세요.`,
+      };
+    } else {
+      vitaminD = {
+        status: 'correcting',
+        phase: 'correction',
+        startDate,
+        doseIU,
+        targetDays,
+        elapsedDays,
+        remainingDays,
+        progressPct,
+        retestDate,
+        d3CheckedSessions,
+        shortTag: `D3 D+${elapsedDays}/${targetDays}`,
+        label: `교정기 D+${elapsedDays} / ${targetDays}일`,
+        advice: `아침·점심 식사 직후 ${doseIU.toLocaleString('en-US')}IU 복용 권장 · 재검 예정일 ${retestDate} (D-${remainingDays})`,
+      };
+    }
+  }
+
+  // Compute weekly pace (28-day window)
+  const recent28Count = sorted.filter((l) => {
+    const age = diffCalendarDays(l.date, todayStr);
+    return age >= 0 && age <= 27;
+  }).length;
+  const weeklyPace = Number((recent28Count / 4).toFixed(1));
+
+  const highlights = [];
+  let activityTarget = null;
+
+  if (metrics) {
+    if (Number.isFinite(metrics.weightKg) && Number.isFinite(metrics.targetWeightKg)) {
+      const gap = Number((metrics.weightKg - metrics.targetWeightKg).toFixed(1));
+      highlights.push(
+        gap > 0
+          ? `체중 목표: 현재 ${metrics.weightKg}kg → ${metrics.targetWeightKg}kg 미만 (-${gap}kg)`
+          : `체중 목표 달성 구간 (${metrics.weightKg}kg)`,
+      );
+    }
+    if (Number.isFinite(metrics.ldl) && metrics.ldl >= 130) {
+      highlights.push(`LDL 관리: ${metrics.ldl} mg/dL → 130 미만 목표 (포화지방 축소 + 유산소·전신 대사)`);
+    }
+    if (Number.isFinite(metrics.bpSys) && metrics.bpSys >= 120) {
+      highlights.push(`혈압·수분: ${metrics.bpSys}/${metrics.bpDia ?? '-'} mmHg — 저염식 및 운동 전후 물 300~500ml 보충`);
+    }
+    if (Number.isFinite(metrics.weeklyActivityGoal) && metrics.weeklyActivityGoal > 0) {
+      activityTarget = {
+        goal: metrics.weeklyActivityGoal,
+        actual: weeklyPace,
+        gap: Number(Math.max(0, metrics.weeklyActivityGoal - weeklyPace).toFixed(1)),
+      };
+      highlights.push(
+        weeklyPace >= metrics.weeklyActivityGoal
+          ? `주간 활동 목표 달성 (${weeklyPace}회 / 목표 ${metrics.weeklyActivityGoal}회)`
+          : `주간 활동 목표: 현재 ${weeklyPace}회 / 목표 ${metrics.weeklyActivityGoal}회 (휴식일 가벼운 걷기 병행)`,
+      );
+    }
+    if (Number.isFinite(metrics.calcium) && Number.isFinite(metrics.egfr)) {
+      highlights.push(`안전 기반 양호: 혈중 칼슘 ${metrics.calcium} · 신장 e-GFR ${metrics.egfr} 정상`);
+    }
+  }
+
+  return {
+    hasBaseline: Boolean(metrics),
+    hasFindings: Array.isArray(hp.summaryFindings) && hp.summaryFindings.length > 0,
+    checkupDate: hp.checkupDate || '',
+    vitaminD,
+    activityTarget,
+    highlights,
+  };
+}
+
+/**
  * 전체 누적 수행 데이터 기반 방향성 · 습관 상관관계 · 3단계 로드맵 분석
  * @param {Array} logs
  * @param {string} todayStr
+ * @param {Object|null} healthProfile
  */
-export function analyzeOverallDirection(logs = [], todayStr = getLocalDateString()) {
+export function analyzeOverallDirection(logs = [], todayStr = getLocalDateString(), healthProfile = null) {
   const sorted = sortLogsChronologically(logs);
   const totalSessions = sorted.length;
   const nextSession = computeNextSession(sorted, todayStr);
   const progressionByDay = analyzeProgressionByDay(sorted);
+  const healthIntegration = analyzeHealthIntegration(sorted, healthProfile, todayStr);
 
   if (totalSessions === 0) {
     return {
@@ -508,6 +661,7 @@ export function analyzeOverallDirection(logs = [], todayStr = getLocalDateString
       weakestDay: null,
       nextSession,
       progressionByDay,
+      healthIntegration,
       roadmap: [
         {
           category: '다음 세션·휴식',
@@ -521,8 +675,12 @@ export function analyzeOverallDirection(logs = [], todayStr = getLocalDateString
         },
         {
           category: '건강검진·생활습관',
-          title: '원탭 4대 습관 함께 체크',
-          body: '운동 직후 물 300~500ml·비타민 D3·절주·감량 여부를 같이 눌러 회복 패턴을 만들어 보세요.',
+          title: healthIntegration.hasBaseline
+            ? `${healthIntegration.vitaminD.shortTag} · 검진 목표 연동됨`
+            : '원탭 4대 습관 함께 체크',
+          body: healthIntegration.hasBaseline
+            ? healthIntegration.vitaminD.advice
+            : '운동 직후 물 300~500ml·비타민 D3·절주·감량 여부를 같이 눌러 회복 패턴을 만들어 보세요.',
         },
       ],
     };
@@ -644,13 +802,21 @@ export function analyzeOverallDirection(logs = [], todayStr = getLocalDateString
     {
       category: '건강검진·생활습관',
       title:
-        lowestHabit.rate < 80
-          ? `'${lowestHabit.label}' 집중 관리 (${lowestHabit.rate}%)`
-          : '건강 습관 실행력 매우 우수',
+        healthIntegration.vitaminD.status === 'retest_due'
+          ? '비타민 D3 90일 완료 · 혈액 재검 권장'
+          : lowestHabit.rate < 80
+            ? `'${lowestHabit.label}' 집중 관리 (${lowestHabit.rate}%)`
+            : healthIntegration.hasBaseline
+              ? `${healthIntegration.vitaminD.shortTag} · 건강 리듬 우수`
+              : '건강 습관 실행력 매우 우수',
       body:
-        lowestHabit.rate < 80
-          ? `${lowestHabit.desc} — 다음 사이클에서 이 체크율만 80% 이상으로 올려도 회복과 검진 지표 개선에 큰 도움이 됩니다.`
-          : '4대 건강 체크포인트 실천율이 고르게 높습니다. 3개월 뒤 건강검진 추적까지 현재 리듬을 유지하세요.',
+        healthIntegration.vitaminD.status === 'retest_due'
+          ? healthIntegration.vitaminD.advice
+          : lowestHabit.rate < 80
+            ? `${lowestHabit.desc} — ${healthIntegration.hasBaseline ? healthIntegration.vitaminD.advice : '다음 사이클에서 체크율을 80% 이상으로 올려보세요.'}`
+            : healthIntegration.hasBaseline
+              ? healthIntegration.vitaminD.advice
+              : '4대 건강 체크포인트 실천율이 고르게 높습니다. 정기 검진 추적까지 현재 리듬을 유지하세요.',
     },
   ];
 
@@ -668,6 +834,7 @@ export function analyzeOverallDirection(logs = [], todayStr = getLocalDateString
     weakestDay,
     nextSession,
     progressionByDay,
+    healthIntegration,
     roadmap,
   };
 }
